@@ -52,9 +52,9 @@ Those are features, not polish to leave for the end. Add ideas of your own.
 targets, a camera, shapes, text, blend modes, mouse, WAV sounds and
 overlapping effects. Its documentation is in `.slug/docs/`.
 
-This project uses a build of the unreleased branch
-([slug-arcade#4](https://github.com/sluglang/slug-arcade/pull/4)), vendored as
-`vendor/slug-arcade-0.11.3.clutch`. Do not edit `../slug-arcade` without
+This project uses the
+[0.12.0 release](https://github.com/sluglang/slug-arcade/releases/tag/v0.12.0),
+pinned by hash in `project.toml`. Do not edit `../slug-arcade` without
 asking: say what you need from it, with the calls you would like. It does not
 have shaders, gamepad input, streamed music, TrueType fonts, tilemaps,
 collision helpers or particles, so write what the game needs in Slug and
