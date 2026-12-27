@@ -6,5 +6,5 @@ url = "https://github.com/sluglang/slug-rs/releases/download/v0.11.2/slug-core-0
 sha256 = "bc09e6da0e3f20d9d9841bb5207c7a83b110d3759aff810df55a39591080e3dc"
 
 [dependencies.slug-arcade]
-url = "https://github.com/sluglang/slug-rs/releases/download/v0.11.2/slug-arcade-0.11.2.clutch"
-sha256 = "a3d7dc067c21ae30af8f7906c7f88965a7acbe4f0c0e5d7241bd69761c805343"
+url = "vendor/slug-arcade-0.11.3.clutch"
+sha256 = "fcc4d9ce15ddffc0a147e541d61db2f1935ce4f1cdbcc685521b03311c6a0362"

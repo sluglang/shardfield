@@ -33,57 +33,53 @@ Those are features, not polish to leave for the end. Add ideas of your own.
 
 ## Technical shape
 
-- 320×240, 256 colours, 60 Hz.
+- 640×360 logical pixels shown at twice the size, full colour, 60 Hz.
 - The simulation is a pure function of the state and the input, on a fixed
   step, with a seeded random source. Rendering reads the state and never
   changes it. This is what makes the game testable.
-- Rendering produces a description of the frame (sprites, shapes, text) for
-  `slug.arcade` to draw. Do not build pixel buffers in Slug: a whole frame of
-  bytes is cheap to fill once, about 3 ms, but layering objects onto immutable
-  bytes is not.
+- The game runs on `arcade.run(config, load, update, draw)`. `update` is the
+  simulation and `draw` only reads the state. Draw with `slug.arcade`'s
+  textures, shapes and text; load textures once, in `load`. Do not build whole
+  frames of pixels in Slug.
 - Art and sound are original and made by code or small data files in the
   project.
 - Measure frame time from the first milestone, with many objects on screen.
   Keep the simulation and rendering together under 8 ms.
 
-## Graphics: not available yet
+## Graphics and sound
 
-`slug.arcade` 0.11.2, which `project.toml` pins, is **1-bit**: black and white
-with coloured rectangles. It cannot draw this game. A colour mode with sprites
-and drawing calls has to be added to
-[slug-arcade](https://github.com/sluglang/slug-arcade) first.
+`slug.arcade` is a 2D library on raylib: textures, sprite sheets, render
+targets, a camera, shapes, text, blend modes, mouse, WAV sounds and
+overlapping effects. Its documentation is in `.slug/docs/`.
 
-Until it exists, do the work that does not depend on it: the simulation, its
-tests, the content, and a renderer that turns state into a list of things to
-draw. Test that list; do not put a 1-bit stand-in on screen and build around it.
-
-Do not edit `../slug-arcade` without asking. Say what you need from it, with
-the calls you would like. A change there is tried here with
-`slug --fork slug-arcade=../slug-arcade .`.
-
-The arcade's other limits, which are fine to work within: keyboard only, and 32
-sounds of 8-bit mono samples, each playing once or looping.
+This project uses a build of the unreleased branch
+([slug-arcade#4](https://github.com/sluglang/slug-arcade/pull/4)), vendored as
+`vendor/slug-arcade-0.11.3.clutch`. Do not edit `../slug-arcade` without
+asking: say what you need from it, with the calls you would like. It does not
+have shaders, gamepad input, streamed music, TrueType fonts, tilemaps,
+collision helpers or particles, so write what the game needs in Slug and
+measure it. For scale, 3000 rotating sprites a frame cost about 4 ms.
 
 ## Testing
 
 - Rules are tested by stepping the simulation in Slug: collisions, splitting,
   power-up combinations, shield drain, teleport, wave progression.
 - Whole runs are tested headless: a seed and an input script give the same
-  result every time. `slug.arcade`'s documentation in `.slug/docs/` describes
+  result every time, and `arcade.drawn()` lists what a frame drew. `slug.arcade`'s documentation in `.slug/docs/` describes
   headless input and captures.
 - `slug tests/all.slug` runs everything and returns a failing status on failure.
 
 ## Milestones
 
-1. Ship, rocks, shooting and wrap, simulated and tested, with frame timing.
-2. The graphics request to `slug-arcade`, with the calls the renderer needs.
-3. Colour rendering, particles and sound. It should already be fun.
-4. Teleport, shields, power-ups and UFOs.
-5. Waves, bosses, menus, high scores and music.
-6. Balance and feel.
+1. Ship, rocks, shooting and wrap, simulated, tested and drawn, with frame
+   timing.
+2. Particles, sound, glow and screen shake. It should already be fun.
+3. Teleport, shields, power-ups and UFOs.
+4. Waves, bosses, menus, high scores and music.
+5. Balance and feel.
 
 Each milestone ends with tests passing and a commit. Show the game running
-before going far past milestone 3.
+before going far past milestone 2.
 
 ## The papercut log
 
