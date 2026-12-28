@@ -1,12 +1,13 @@
 // Writes a picture of each screen into the folder `--shardfield.shots` names:
 // `slug bench/shots.slug` (opens a window briefly).
 val arcade = import("slug.arcade")
-val {each, range, reduce} = import("slug.std")
+val {each, map, range, reduce} = import("slug.std")
 val art = import("art")
 val flow = import("flow")
 val screens = import("screens")
 val sim = import("sim")
 val pilot = import("pilot")
+val powers = import("powers")
 
 val run = fn(it:flow.Flow, keys:flow.Keys, count:num):flow.Flow {
     range(count) /> reduce(it, fn(now, i) { flow.step(now, keys) ?? now })
@@ -26,7 +27,24 @@ val main = fn() {
     val assets = art.load()
     val table = [{name: "ACE", score: 41200, wave: 9}, {name: "BEE", score: 8300, wave: 4}]
     val over = flown(1, 300)
+    // Every icon laid out, and the powers that draw something, in use.
+    val icons = flown(1, 1)
+    val laid = range(len(powers.kinds)) /> map(fn(i) {
+        {id: 500 + i, kind: powers.kinds[i], x: 60 + (i % 8) * 75, y: 250 + int(i / 8) * 50, vx: 0, vy: 0, life: 500}
+    })
+    val helped = run(
+        flow.step(flow.start(5, [], 3, ["drone", "mines", "stasis", "double", "rear"]), flow.noKeys + {confirm: true})
+            ?? flow.start(5, []),
+        flow.noKeys + {play: sim.idle + {fire: true, thrust: true, right: true}}, 100,
+    )
+    val burst = run(
+        flow.step(flow.start(5, [], 3, ["nova"]), flow.noKeys + {confirm: true}) ?? flow.start(5, []),
+        flow.noKeys, 190,
+    )
     val shots = [
+        ["icons", icons + {game: icons.game + {pickups: laid}}],
+        ["helpers", helped],
+        ["nova", burst],
         ["title", run(flow.start(5, table), flow.noKeys, 100)],
         ["bastion", flown(5, 260)],
         ["stalker", flown(10, 330)],

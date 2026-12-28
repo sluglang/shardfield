@@ -126,6 +126,28 @@ val burst = fn(rng:random.Generator, tick:num, so:Burst, event:sim.Event):Burst 
                 x: sim.wrap(event.x + event.vx, sim.width), y: sim.wrap(event.y + event.vy, sim.height),
             }),
         }
+        "nova" => so + {
+            // A ring that reaches as far as the blow does, rather than a
+            // screen full of light.
+            particles: so.particles + (range(90) /> map(fn(i) {
+                val angle = 2 * math.pi * i / 90
+                val speed = 2 * sim.novaRange / 30
+                {
+                    x: event.x, y: event.y, vx: math.cos(angle) * speed, vy: math.sin(angle) * speed,
+                    born: tick, life: 30, colour: if (i % 2 == 0) { 0xffffff } else { 0x9bf6ff }, size: 3,
+                }
+            })),
+            flashes: so.flashes :+ flash(60, 20, 0x9bf6ff, 0),
+            shake: maxShake,
+        }
+        "blast" => so + {
+            particles: so.particles + spray(rng, tick, around + {
+                count: 30, speed: 3, life: 26, size: 2, colours: [0xff9f1c, 0xffd166, 0xffffff],
+            }),
+            flashes: so.flashes :+ flash(sim.mineRange, 14, 0xff9f1c, 0),
+            shake: math.max(so.shake, 2),
+        }
+        "drone" => so + {flashes: so.flashes :+ flash(8, 5, 0x36f1cd, 0)}
         "ricochet" => so + {flashes: so.flashes :+ flash(10, 6, 0x80ff9f, 0)}
         "shield" => so + {flashes: so.flashes :+ flash(22, 10, 0x36f1cd, 0)}
         "bump", "block" => so + {

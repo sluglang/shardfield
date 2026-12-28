@@ -50,6 +50,22 @@ export val seekTurn = 0.1
 // Lightning only leans to what is nearly ahead.
 export val leanArc = 0.5
 export val safeTime = 120
+// A nova reaches this far, hard enough for anything but a boss.
+export val novaRange = 170
+export val novaForce = 8
+// The drone circles the ship, and fires this often at what is this near.
+export val droneRadius = 30
+export val droneEvery = 30
+export val droneRange = 220
+// Mines are laid behind the ship, arm, and go off when something comes near.
+export val mineEvery = 45
+export val mineArm = 30
+export val mineLife = 600
+export val mineMax = 5
+export val mineTrigger = 14
+export val mineRange = 48
+export val mineForce = 2
+export val magnetPull = 3
 // The breather between a cleared field and the next.
 export val lullTime = 150
 // Every wave of this many has a boss.
@@ -84,6 +100,8 @@ export type Shot = {|
 
 export type Pickup = {| id: num, kind: str, x: num, y: num, vx: num, vy: num, life: num |}
 
+export type Mine = {| x: num, y: num, age: num |}
+
 export type Rock = {|
     id: num, kind: str, size: num, hp: num,
     x: num, y: num, vx: num, vy: num, angle: num, spin: num
@@ -102,7 +120,7 @@ export type Event = {|
 export type State = {|
     tick: num, rng: num, nextId: num, wave: num, crashes: num,
     ship: Ship, shots: list<Shot>, rocks: list<Rock>,
-    powers: powers.Powers, pickups: list<Pickup>,
+    powers: powers.Powers, pickups: list<Pickup>, mines: list<Mine>,
     ufos: list<ufo.Ufo>, bolts: list<ufo.Bolt>, ufoTimer: num,
     score: num, lives: num, chain: num, chainTime: num, lull: num,
     events: list<Event>
@@ -201,7 +219,7 @@ export val newGame = fn(seed:num, wave:num = 1):State {
     val boss = bossFor(rng, 1 + len(rocks), wave, ship)
     {
         tick: 0, rng: rng.state(), nextId: 1 + len(rocks) + len(boss), wave: wave, crashes: 0,
-        ship: ship, shots: [], rocks: rocks, powers: powers.none, pickups: [],
+        ship: ship, shots: [], rocks: rocks, powers: powers.none, pickups: [], mines: [],
         ufos: boss, bolts: [], ufoTimer: if (wave == 1) { 600 } else { 120 },
         score: 0, lives: score.startingLives, chain: 0, chainTime: 0, lull: 0,
         events: [],
@@ -244,9 +262,11 @@ val muzzle = fn(ship:Ship, turned:num, stats:powers.Stats):Shot {
     val angle = ship.angle + turned
     val dx = math.cos(angle)
     val dy = math.sin(angle)
+    // A rear shot does not take on the ship's speed, or flying on would stall it.
+    val carried = if (math.abs(turned) > math.pi / 2) { 0 } else { 1 }
     {
         x: wrap(ship.x + dx * shipRadius, width), y: wrap(ship.y + dy * shipRadius, height),
-        vx: ship.vx + dx * shotSpeed, vy: ship.vy + dy * shotSpeed, life: shotLife,
+        vx: ship.vx * carried + dx * shotSpeed, vy: ship.vy * carried + dy * shotSpeed, life: shotLife,
         pierce: stats.pierce, last: 0, bounces: stats.bounces,
     }
 }
@@ -255,11 +275,20 @@ val fly = fn(shot:Shot):Shot {
     shot + {x: wrap(shot.x + shot.vx, width), y: wrap(shot.y + shot.vy, height), life: shot.life - 1}
 }
 
-val drift = fn(rock:Rock):Rock {
+val drift = fn(rock:Rock, pace:num):Rock {
     rock + {
-        x: wrap(rock.x + rock.vx, width), y: wrap(rock.y + rock.vy, height),
-        angle: rock.angle + rock.spin,
+        x: wrap(rock.x + rock.vx * pace, width), y: wrap(rock.y + rock.vy * pace, height),
+        angle: rock.angle + rock.spin * pace,
     }
+}
+
+/** Where the drone is at `tick`. */
+export val droneAt = fn(tick:num, ship:Ship):[num, num] {
+    val angle = tick * 0.05
+    [
+        wrap(ship.x + math.cos(angle) * droneRadius, width),
+        wrap(ship.y + math.sin(angle) * droneRadius, height),
+    ]
 }
 
 /** Something that can be sought. */
@@ -540,6 +569,55 @@ val strikeMark = fn(rng:random.Generator, both:Both, mark:Mark, force:num):Both 
     }
 }
 
+/** One blow of `force` to everything within `radius` of (`x`, `y`). */
+val blast = fn(rng:random.Generator, both:Both, x:num, y:num, radius:num, force:num):Both {
+    marks(both) /> filter(fn(it) { touching(x, y, it.x, it.y, radius + it.along) })
+        /> reduce(both, fn(so, mark) { strikeMark(rng, so, mark, force) })
+}
+
+/** A nova takes what it breaks altogether: no pieces are left around the ship. */
+val nova = fn(rng:random.Generator, both:Both, ship:Ship):Both {
+    val burst = both + {sky: both.sky + {events: both.sky.events :+ shipEvent("nova", ship)}}
+    val after = blast(rng, burst, ship.x, ship.y, novaRange, novaForce)
+    after + {hits: after.hits + {born: both.hits.born}}
+}
+
+type Field = {| both: Both, mines: list<Mine> |}
+
+/** Each armed mine with something near goes off, and is gone. */
+val detonate = fn(rng:random.Generator, both:Both, mines:list<Mine>):Field {
+    mines /> reduce({both: both, mines: []}, fn(so:Field, it:Mine):Field {
+        val tripped = it.age >= mineArm && any(marks(so.both), fn(mark) {
+            touching(it.x, it.y, mark.x, mark.y, mineTrigger + mark.along)
+        })
+        if (tripped) {
+            val sky = so.both.sky
+            val event = {
+                kind: "blast", x: it.x, y: it.y, vx: 0, vy: 0, angle: 0, size: 0, id: 0, what: "",
+            }
+            val lit = so.both + {sky: sky + {events: sky.events :+ event}}
+            so + {both: blast(rng, lit, it.x, it.y, mineRange, mineForce)}
+        } else {
+            so + {mines: so.mines :+ it}
+        }
+    })
+}
+
+/** The mines a step older, with a new one behind the ship when it is time. */
+val lay = fn(mines:list<Mine>, ship:Ship, tick:num, laying:bool):list<Mine> {
+    val aged = mines /> map(fn(it:Mine):Mine { it + {age: it.age + 1} })
+        /> filter(fn(it) { it.age < mineLife })
+    val x = wrap(ship.x - math.cos(ship.angle) * 14, width)
+    val y = wrap(ship.y - math.sin(ship.angle) * 14, height)
+    // Not one on top of another, as when the ship sits still.
+    if (laying && tick % mineEvery == 0 && !any(aged, fn(it) { touching(x, y, it.x, it.y, 30) })) {
+        val all = aged :+ {x: x, y: y, age: 0}
+        if (len(all) > mineMax) { all[len(all) - mineMax:] } else { all }
+    } else {
+        aged
+    }
+}
+
 /** A stretch of lightning, to be seen and heard: from a place, and how far on. */
 val arcEvent = fn(x:num, y:num, dx:num, dy:num):Event {
     {kind: "zap", x: x, y: y, vx: dx, vy: dy, angle: 0, size: 0, id: 0, what: ""}
@@ -694,31 +772,64 @@ export val step = fn(state:State, asking:Input):State {
         (if (jumping) { [shipEvent("vanish", steered), shipEvent("arrive", ship)] } else { [] }) +
         (if (asked && !jumping) { [shipEvent("denied", ship)] } else { [] })
 
-    val quarry = if (stats.homing) { prey(state.rocks, state.ufos) } else { [] }
+    val scouting = stats.drone && state.tick % droneEvery == 0
+    val quarry = if (stats.homing || scouting) { prey(state.rocks, state.ufos) } else { [] }
     val steering = if (stats.homing) {
         state.shots /> map(fn(it:Shot):Shot { home(it, quarry) })
     } else {
         state.shots
     }
     val flying = steering /> map(fly) /> filter(fn(shot) { shot.life > 0 })
-    val aimed = if (stats.shots == 3) { [0 - fan, 0, fan] } else { [0] }
-    val shots = if (shooting) {
+    val ahead = if (stats.shots == 3) { [0 - fan, 0, fan] } else { [0] }
+    val aimed = if (stats.rear) { ahead :+ math.pi } else { ahead }
+    val fired = if (shooting) {
         flying + (aimed /> map(fn(turned:num) { muzzle(ship, turned, stats) }))
     } else {
         flying
     }
+    // The drone fires for itself, at the nearest thing all round it.
+    val [droneX, droneY] = droneAt(state.tick, ship)
+    val sighted:num|nil = if (scouting) {
+        val look = {x: droneX, y: droneY, heading: 0, range: droneRange, arc: math.pi, skip: 0}
+        seek(quarry, look, 0, droneRange, nil)
+    } else {
+        nil
+    }
+    val shots = match sighted {
+        nil => fired
+        angle:num => fired :+ {
+            x: droneX, y: droneY, vx: math.cos(angle) * shotSpeed, vy: math.sin(angle) * shotSpeed,
+            life: shotLife, pierce: stats.pierce, last: 0, bounces: stats.bounces,
+        }
+    }
+    val droned:list<Event> = match sighted {
+        nil => []
+        angle:num => [shipEvent("drone", ship) + {x: droneX, y: droneY, angle: angle}]
+    }
 
     // Shots against rocks, then against craft.
     val start:Hits = {
-        rocks: state.rocks /> map(drift), born: [], shots: [],
-        nextId: state.nextId, events: opening,
+        rocks: state.rocks /> map(fn(it:Rock):Rock { drift(it, stats.pace) }), born: [], shots: [],
+        nextId: state.nextId, events: opening + droned,
     }
     val hits = shots /> reduce(start, fn(acc, shot) { strike(rng, acc, shot, stats.damage) })
     val target = {x: ship.x, y: ship.y, vx: ship.vx, vy: ship.vy}
     val sky:Sky = {
-        ufos: state.ufos /> map(fn(it) { ufo.move(it, target) })
+        ufos: state.ufos /> map(fn(it) { ufo.move(it, target, stats.pace) })
             /> filter(fn(it) { it.age < ufo.traitsOf(it.kind).life }),
-        shots: [], pickups: state.pickups /> map(float) /> filter(fn(it) { it.life > 0 }),
+        shots: [],
+        pickups: state.pickups /> map(float) /> filter(fn(it) { it.life > 0 })
+            /> map(fn(it:Pickup):Pickup {
+                if (stats.magnet) {
+                    val way = space.toward(it.x, it.y, ship.x, ship.y)
+                    it + {
+                        x: wrap(it.x + math.cos(way) * magnetPull, width),
+                        y: wrap(it.y + math.sin(way) * magnetPull, height),
+                    }
+                } else {
+                    it
+                }
+            }),
         nextId: hits.nextId, events: hits.events,
     }
     val shot:Both = {hits: hits, sky: hits.shots /> reduce(sky, fn(acc, it) { shootDown(rng, acc, it, stats.damage) })}
@@ -731,9 +842,13 @@ export val step = fn(state:State, asking:Input):State {
         shot
     }
     val swept = if (stats.dozer) { doze(rng, zapped, ship) } else { zapped }
-    val broken = swept.hits
+    val flashed = if (stats.nova) { nova(rng, swept, ship) } else { swept }
+    val laid = lay(state.mines, ship, state.tick, stats.mines)
+    val sprung = detonate(rng, flashed, laid)
+    val last = sprung.both
+    val broken = last.hits
     // A broken rock may leave a power behind.
-    val fought = swept.sky.events /> reduce(swept.sky, fn(so, event:Event) {
+    val fought = last.sky.events /> reduce(last.sky, fn(so, event:Event) {
         if (event.kind == "break" && event.size > 1 && len(so.pickups) < 3 && rng.float() < dropChance) {
             so + {
                 pickups: so.pickups :+ pickupNamed(rng, so.nextId, event.x, event.y),
@@ -754,9 +869,13 @@ export val step = fn(state:State, asking:Input):State {
         if (ready(it)) { it + {cooldown: ufo.wait(it)} } else { it }
     })
     val volleyed = fought.ufos /> filter(ready) /> map(fn(it) { craftEvent("bolt", it) })
-    val bolts = state.bolts
+    // A nova clears the air of them.
+    val bolts = (if (stats.nova) { [] } else { state.bolts })
         /> map(fn(it:ufo.Bolt):ufo.Bolt {
-            it + {x: wrap(it.x + it.vx, width), y: wrap(it.y + it.vy, height), life: it.life - 1}
+            it + {
+                x: wrap(it.x + it.vx * stats.pace, width), y: wrap(it.y + it.vy * stats.pace, height),
+                life: it.life - stats.pace,
+            }
         })
         /> filter(fn(it) { it.life > 0 && !(stats.dozer && dozed(ship, it.x, it.y, 2)) })
 
@@ -898,6 +1017,7 @@ export val step = fn(state:State, asking:Input):State {
         crashes: if (crash) { state.crashes + 1 } else { state.crashes },
         powers: held,
         pickups: pickups,
+        mines: sprung.mines,
         ufos: blown.ufos + boss + arrival,
         bolts: if (crash) { [] } else { remaining },
         ufoTimer: if (due) { 600 + rng.below(300) } else { timer },

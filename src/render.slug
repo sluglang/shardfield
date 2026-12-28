@@ -240,8 +240,30 @@ val blade = fn(assets:art.Art, it:sim.Ship, left:num, tick:num):nil {
     }
 }
 
+/** The mines laid, dim until armed, and the drone. */
+val helpers = fn(assets:art.Art, state:sim.State):nil {
+    each(state.mines, fn(it) {
+        val armed = it.age >= sim.mineArm
+        // A gentle pulse, and no blinking.
+        val alpha = if (!armed) { 90 } else { 200 + 40 * math.sin(it.age * 0.1) }
+        glow(assets, it.x, it.y, 11, 0xff9f1c, alpha * 0.8)
+        arcade.circle(it.x, it.y, 4, 0xffd166, {alpha: int(alpha), add: true})
+    })
+    if (state.powers.drone > 0 && !sim.over(state)) {
+        val [x, y] = sim.droneAt(state.tick, state.ship)
+        glow(assets, x, y, 12, 0x36f1cd, 190)
+        arcade.circle(x, y, 4, 0xffffff, {add: true})
+        arcade.circle(x, y, 7, 0x36f1cd, {fill: false, add: true})
+    }
+}
+
 val world = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
     stars(show)
+    // Stasis tints the field, steadily, fading only at its end.
+    if (state.powers.stasis > 0) {
+        val alpha = int(math.min(28, state.powers.stasis))
+        arcade.rect(0, 0, sim.width, sim.height, 0x3a86ff, {alpha: alpha})
+    }
     emberLight(assets, state.rocks)
     rocks(assets, state.rocks)
     pickups(assets, state.pickups)
@@ -250,11 +272,12 @@ val world = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
     hitFlashes(assets, state.rocks, show)
     lights(assets, state)
     bosses(assets, state, show)
+    helpers(assets, state)
     // Heavy shots are bigger, whatever else colours them.
     val heavy = state.powers.double > 0
     each(state.shots, fn(it) {
         val colour = if (state.powers.homing > 0) { 0xff7ad9 } else if (it.bounces > 0) { 0x80ff9f } else if (it.pierce) { 0x9bf6ff } else { 0xffe66d }
-        glow(assets, it.x, it.y, if (heavy) { 16 } else { 10 }, if (heavy && colour == 0xffe66d) { 0xff4d4d } else { colour }, 140)
+        glow(assets, it.x, it.y, if (heavy) { 16 } else { 10 }, colour, 140)
         arcade.draw(assets.shot, it.x, it.y, {add: true, scale: if (heavy) { 1.6 } else { 1 }, tint: if (colour == 0xffe66d) { 0xffffff } else { colour }})
     })
     sparks(show)
@@ -277,7 +300,7 @@ val gauges = fn(state:sim.State):nil {
     arcade.rect(53, 39, it.energy * 0.6, 4, if (it.locked) { 0xd1495b } else { 0x36f1cd })
     // Where teleporting becomes possible.
     arcade.rect(53 + sim.warpCost * 0.6, 37, 1, 8, 0xc084fc)
-    val running = powers.kinds /> filter(fn(kind) { powers.remaining(state.powers, kind) > 0 })
+    val running = powers.kinds /> filter(fn(kind) { kind != "nova" && powers.remaining(state.powers, kind) > 0 })
     each(range(len(running)), fn(i:num) {
         val kind = running[i]
         val seconds = int((powers.remaining(state.powers, kind) + 59) / 60)

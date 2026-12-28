@@ -372,3 +372,90 @@ export val doubleDamageStrengthensLightning = fn() {
     val rocks = [still(1, "iron", 2, 320, 90), bystander]
     test.assertEqual(sim.step(with(["lightning", "double"]) + {rocks: rocks}, firing).rocks[0].hp, 1)
 }
+
+val granted = fn(names:list<str>):powers.Powers {
+    names /> reduce(powers.none, fn(p, name) { powers.grant(p, name) })
+}
+
+@test
+export val aNovaGoesOffOnceAndLeavesNoPieces = fn() {
+    val start = world()
+    val near = still(1, "iron", 3, start.ship.x + 100, start.ship.y)
+    val boss = craftAt("bastion", start.ship.x - 100, start.ship.y)
+    val bolt = {x: 40, y: 300, vx: 0, vy: 0, life: 50}
+    val armed = start + {powers: granted(["nova"]), rocks: [near, bystander], ufos: [boss], bolts: [bolt]}
+    val after = sim.step(armed, sim.idle)
+    test.assertEqual(after.rocks /> map(fn(it) { it.id }), [99])
+    test.assertEqual(after.ufos[0].hp, boss.hp - sim.novaForce)
+    test.assertEqual(after.bolts, [])
+    test.assertEqual(after.score, 40)
+    test.assertEqual(sim.step(after, sim.idle).ufos[0].hp, boss.hp - sim.novaForce)
+}
+
+@test
+export val stasisSlowsAllButTheShip = fn() {
+    val start = world()
+    val rock = still(1, "slate", 2, 100, 100) + {vx: 2}
+    val bolt = {x: 40, y: 300, vx: 4, vy: 0, life: 50}
+    val slowed = start + {powers: granted(["stasis"]), rocks: [rock], bolts: [bolt]}
+    val after = steps(slowed, sim.idle, 10)
+    test.assertNear(after.rocks[0].x, 110, 0.001)
+    test.assertEqual(after.rocks[0].vx, 2)
+    test.assertNear(after.bolts[0].x, 60, 0.001)
+    test.assertNear(after.bolts[0].life, 45, 0.001)
+    val gunner = craftAt("gunner", 100, 100) + {vx: 1}
+    test.assertEqual(steps(slowed + {ufos: [gunner]}, sim.idle, 10).ufos[0].cooldown, 995)
+}
+
+@test
+export val theDroneFiresAtWhatIsNearest = fn() {
+    val start = world()
+    val below = still(1, "iron", 2, start.ship.x, start.ship.y + 130)
+    val after = steps(start + {powers: granted(["drone"]), rocks: [below, bystander]}, sim.idle, 50)
+    test.assertTrue(after.rocks[0].hp < 3)
+    test.assertEqual(after.crashes, 0)
+}
+
+@test
+export val theMagnetDrawsPickupsAcrossAnEdge = fn() {
+    val start = world()
+    val far = {id: 5, kind: "rapid", x: 630, y: start.ship.y, vx: 0, vy: 0, life: 500}
+    val ship = start.ship + {x: 40}
+    val after = sim.step(start + {powers: granted(["magnet"]), ship: ship, pickups: [far]}, sim.idle)
+    test.assertNear(after.pickups[0].x, 633, 0.001)
+}
+
+@test
+export val theRearGunFiresBackAtFullSpeed = fn() {
+    val start = world()
+    val flying = start + {powers: granted(["rear"]), ship: start.ship + {vy: -5}}
+    val after = sim.step(flying, firing)
+    test.assertEqual(len(after.shots), 2)
+    test.assertNear(after.shots[1].vy, sim.shotSpeed, 0.001)
+}
+
+@test
+export val aMineIsLaidArmsAndGoesOff = fn() {
+    val start = world()
+    val laid = sim.step(start + {powers: granted(["mines"])}, sim.idle)
+    test.assertEqual(len(laid.mines), 1)
+    // Sitting still lays no second one on top.
+    test.assertEqual(len(steps(laid, sim.idle, 100).mines), 1)
+    val mine = {x: 100, y: 100, age: sim.mineArm}
+    val rock = still(1, "iron", 2, 120, 100)
+    val after = sim.step(start + {mines: [mine], rocks: [rock, bystander]}, sim.idle)
+    test.assertEqual(after.mines, [])
+    test.assertEqual(after.rocks[0].hp, 1)
+    val early = sim.step(start + {mines: [mine + {age: 0}], rocks: [rock, bystander]}, sim.idle)
+    test.assertEqual(early.rocks[0].hp, 3)
+}
+
+@test
+export val theNewSoundsAreLoadedOnes = fn() {
+    val events = ["nova", "blast", "drone"] /> map(fn(kind) {
+        {kind: kind, x: 0, y: 0, vx: 0, vy: 0, angle: 0, size: 0, id: 0, what: ""}
+    })
+    val cues = sound.cues(world() + {events: events})
+    test.assertEqual(len(cues), 3)
+    test.assertTrue(all(cues, fn(it) { contains(sound.names, it.name) }))
+}

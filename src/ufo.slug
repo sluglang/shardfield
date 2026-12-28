@@ -87,8 +87,10 @@ val chase = fn(it:Ufo, traits:Traits, target:Target):Ufo {
     it + {vx: math.cos(heading) * traits.speed, vy: math.sin(heading) * traits.speed}
 }
 
-export val move = fn(it:Ufo, target:Target):Ufo {
-    val traits = traitsOf(it.kind)
+/** One step on, or with a `pace` under 1, that much of one. */
+export val move = fn(it:Ufo, target:Target, pace:num = 1):Ufo {
+    val full = traitsOf(it.kind)
+    val traits = full + {turn: full.turn * pace}
     val steered = match it.kind {
         "drifter" => weave(it, traits)
         "gunner" => standOff(it, traits, target)
@@ -96,11 +98,17 @@ export val move = fn(it:Ufo, target:Target):Ufo {
         "stalker" => chase(it, if (angry(it)) { traits + {speed: traits.speed * 1.6} } else { traits }, target)
         _ => chase(it, traits, target)
     }
-    steered + {
-        x: space.wrap(it.x + steered.vx, space.width),
-        y: space.wrap(it.y + steered.vy, space.height),
-        cooldown: math.max(it.cooldown - 1, 0),
-        age: it.age + 1,
+    // A gunner changes speed little by little, so less of it in a slow step.
+    val heading = if (it.kind == "gunner") {
+        steered + {vx: it.vx + (steered.vx - it.vx) * pace, vy: it.vy + (steered.vy - it.vy) * pace}
+    } else {
+        steered
+    }
+    heading + {
+        x: space.wrap(it.x + heading.vx * pace, space.width),
+        y: space.wrap(it.y + heading.vy * pace, space.height),
+        cooldown: math.max(it.cooldown - pace, 0),
+        age: it.age + pace,
     }
 }
 

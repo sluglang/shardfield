@@ -254,6 +254,36 @@ val pickupTextures = fn():map<str, arcade.Texture> {
             ["..a.....a..", ".aaa...aaa.", "aabaa.aabaa", "aabaa.aabaa", "aaaaa.aaaaa", "...........", "bbbbb.bbbbb"],
             {a: 0xff4d4d, b: 0xffffff},
         ),
+        // A burst from the middle.
+        nova: arcade.picture(
+            ["a....a....a", ".a...a...a.", "...abbba...", "aaabbbbbaaa", "...abbba...", ".a...a...a.", "a....a....a"],
+            {a: 0x9bf6ff, b: 0xffffff},
+        ),
+        // An hourglass.
+        stasis: arcade.picture(
+            ["aaaaaaaaa", ".abbbbba.", "...aba...", "....a....", "...a.a...", ".a..b..a.", "aaaaaaaaa"],
+            {a: 0x6ea8ff, b: 0xffffff},
+        ),
+        // A small companion in its orbit.
+        drone: arcade.picture(
+            ["...aaaaa...", ".aa.....aa.", "a.........a", "a...bbb...a", "a...bbb....", ".aa....ccc.", "...aaaaccc."],
+            {a: 0x36f1cd, b: 0x8899bb, c: 0xffffff},
+        ),
+        // A horseshoe magnet.
+        magnet: arcade.picture(
+            ["..aaaaaaa..", ".aaaaaaaaa.", ".aaa...aaa.", ".aaa...aaa.", ".aaa...aaa.", ".bbb...bbb.", ".bbb...bbb."],
+            {a: 0xff4d6d, b: 0xffffff},
+        ),
+        // Arrows ahead and behind.
+        rear: arcade.picture(
+            [".....a.....", "...aaaaa...", ".....a.....", ".....a.....", ".....a.....", "...bbbbb...", ".....b....."],
+            {a: 0xffffff, b: 0xffd166},
+        ),
+        // A spiked charge.
+        mines: arcade.picture(
+            [".....a.....", ".a..bbb..a.", "...bbbbb...", "aabbbcbbbaa", "...bbbbb...", ".a..bbb..a.", ".....a....."],
+            {a: 0xffd166, b: 0xff9f1c, c: 0xffffff},
+        ),
         // A blade, bowed forward.
         dozer: arcade.picture(
             ["...aaaaa...", ".aaaaaaaaa.", "aaa.....aaa", "a.........a", "....bbb....", "....bbb....", "....bbb...."],

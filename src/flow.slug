@@ -85,7 +85,9 @@ val title = fn(flow:Flow):Flow {
 }
 
 val advance = fn(flow:Flow, input:sim.Input):Flow {
-    val kept = flow.kept /> reduce(flow.game.powers, fn(p, kind) { powers.grant(p, kind) })
+    // A nova that is kept goes off every few seconds rather than every step.
+    val due = flow.kept /> filter(fn(kind) { kind != "nova" || flow.game.tick % 180 == 0 })
+    val kept = due /> reduce(flow.game.powers, fn(p, kind) { powers.grant(p, kind) })
     // Topped up before each step, but not where there is no ship to begin with.
     val lives = if (flow.endless && !sim.over(flow.game)) { score.startingLives } else { flow.game.lives }
     val game = sim.step(flow.game + {powers: kept, lives: lives}, input)

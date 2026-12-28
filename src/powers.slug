@@ -5,20 +5,26 @@ val math = import("slug.math")
 
 export val duration = 600
 
-export val kinds = ["spread", "rapid", "pierce", "boost", "dynamo", "lightning", "bounce", "dozer", "homing", "double"]
+export val kinds = ["spread", "rapid", "pierce", "boost", "dynamo", "lightning", "bounce", "dozer", "homing", "double",
+    "nova", "stasis", "drone", "magnet", "rear", "mines"]
 
 export type Powers = {|
     spread: num, rapid: num, pierce: num, boost: num, dynamo: num,
-    lightning: num, bounce: num, dozer: num, homing: num, double: num
+    lightning: num, bounce: num, dozer: num, homing: num, double: num,
+    nova: num, stasis: num, drone: num, magnet: num, rear: num, mines: num
 |}
 
 export val none:Powers = {
     spread: 0, rapid: 0, pierce: 0, boost: 0, dynamo: 0, lightning: 0, bounce: 0, dozer: 0, homing: 0, double: 0,
+    nova: 0, stasis: 0, drone: 0, magnet: 0, rear: 0, mines: 0,
 }
 
 export type Stats = {|
     fireDelay: num, shots: num, pierce: bool, damage: num,
     lightning: bool, bounces: num, dozer: bool, homing: bool,
+    nova: bool, drone: bool, magnet: bool, rear: bool, mines: bool,
+    // How fast everything but the ship and its own fire moves.
+    pace: num,
     thrust: num, turn: num, maxSpeed: num,
     drain: num, recharge: num
 |}
@@ -36,6 +42,13 @@ export val stats = fn(p:Powers):Stats {
         bounces: if (p.bounce > 0) { 3 } else { 0 },
         dozer: p.dozer > 0,
         homing: p.homing > 0,
+        // True for the one step a nova goes off.
+        nova: p.nova == 1,
+        drone: p.drone > 0,
+        magnet: p.magnet > 0,
+        rear: p.rear > 0,
+        mines: p.mines > 0,
+        pace: if (p.stasis > 0) { 0.5 } else { 1 },
         thrust: if (boosted) { 0.2 } else { 0.12 },
         turn: if (boosted) { 0.11 } else { 0.08 },
         maxSpeed: if (boosted) { 7 } else { 5 },
@@ -57,6 +70,13 @@ export val grant = fn(p:Powers, kind:str):Powers {
         "dozer" => p + {dozer: duration}
         "homing" => p + {homing: duration}
         "double" => p + {double: duration}
+        // Not a timer: it goes off on the next step.
+        "nova" => p + {nova: 2}
+        "stasis" => p + {stasis: duration}
+        "drone" => p + {drone: duration}
+        "magnet" => p + {magnet: duration}
+        "rear" => p + {rear: duration}
+        "mines" => p + {mines: duration}
         _ => p
     }
 }
@@ -68,6 +88,9 @@ export val tick = fn(p:Powers):Powers {
         dynamo: math.max(p.dynamo - 1, 0), lightning: math.max(p.lightning - 1, 0),
         bounce: math.max(p.bounce - 1, 0), dozer: math.max(p.dozer - 1, 0),
         homing: math.max(p.homing - 1, 0), double: math.max(p.double - 1, 0),
+        nova: math.max(p.nova - 1, 0), stasis: math.max(p.stasis - 1, 0),
+        drone: math.max(p.drone - 1, 0), magnet: math.max(p.magnet - 1, 0),
+        rear: math.max(p.rear - 1, 0), mines: math.max(p.mines - 1, 0),
     }
 }
 
@@ -84,6 +107,12 @@ export val remaining = fn(p:Powers, kind:str):num {
         "dozer" => p.dozer
         "homing" => p.homing
         "double" => p.double
+        "nova" => p.nova
+        "stasis" => p.stasis
+        "drone" => p.drone
+        "magnet" => p.magnet
+        "rear" => p.rear
+        "mines" => p.mines
         _ => 0
     }
 }
