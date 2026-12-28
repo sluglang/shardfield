@@ -355,3 +355,20 @@ export val homingLightningLeans = fn() {
     test.assertEqual(sim.step(with(["lightning"]) + {rocks: rocks}, firing).rocks[0].hp, 3)
     test.assertEqual(sim.step(with(["lightning", "homing"]) + {rocks: rocks}, firing).rocks[0].hp, 2)
 }
+
+@test
+export val doubleDamageTakesTwoHitPoints = fn() {
+    val start = world()
+    val iron = still(1, "iron", 2, 100, 100)
+    val shot = start + {rocks: [iron, bystander], shots: [shotAt(100, 100, false)]}
+    test.assertEqual(sim.step(shot, sim.idle).rocks[0].hp, 2)
+    test.assertEqual(sim.step(shot + {powers: powers.grant(powers.none, "double")}, sim.idle).rocks[0].hp, 1)
+    val craft = shot + {rocks: [bystander], ufos: [craftAt("gunner", 100, 100)]}
+    test.assertEqual(sim.step(craft + {powers: powers.grant(powers.none, "double")}, sim.idle).ufos[0].hp, 1)
+}
+
+@test
+export val doubleDamageStrengthensLightning = fn() {
+    val rocks = [still(1, "iron", 2, 320, 90), bystander]
+    test.assertEqual(sim.step(with(["lightning", "double"]) + {rocks: rocks}, firing).rocks[0].hp, 1)
+}

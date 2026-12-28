@@ -249,6 +249,11 @@ val pickupTextures = fn():map<str, arcade.Texture> {
             [".....a.....", "...aaaaa...", "..a..a..a..", "aaaa.b.aaaa", "..a..a..a..", "...aaaaa...", ".....a....."],
             {a: 0xff7ad9, b: 0xffffff},
         ),
+        // Two heavy rounds side by side.
+        double: arcade.picture(
+            ["..a.....a..", ".aaa...aaa.", "aabaa.aabaa", "aabaa.aabaa", "aaaaa.aaaaa", "...........", "bbbbb.bbbbb"],
+            {a: 0xff4d4d, b: 0xffffff},
+        ),
         // A blade, bowed forward.
         dozer: arcade.picture(
             ["...aaaaa...", ".aaaaaaaaa.", "aaa.....aaa", "a.........a", "....bbb....", "....bbb....", "....bbb...."],

@@ -383,12 +383,12 @@ val bounceEvent = fn(shot:Shot):Event {
     }
 }
 
-/** `rocks` after one blow to `rock`: cracked, or broken into pieces. */
-val damage = fn(rng:random.Generator, hits:Hits, rock:Rock):Hits {
-    if (rock.hp > 1) {
+/** `rocks` after a blow of `force` to `rock`: cracked, or broken into pieces. */
+val damage = fn(rng:random.Generator, hits:Hits, rock:Rock, force:num):Hits {
+    if (rock.hp > force) {
         hits + {
             rocks: hits.rocks /> map(fn(other:Rock):Rock {
-                if (other.id == rock.id) { other + {hp: other.hp - 1} } else { other }
+                if (other.id == rock.id) { other + {hp: other.hp - force} } else { other }
             }),
             events: hits.events :+ rockEvent("crack", rock),
         }
@@ -404,12 +404,12 @@ val damage = fn(rng:random.Generator, hits:Hits, rock:Rock):Hits {
 }
 
 /** One shot strikes one rock in a step, and is used up unless it pierces. */
-val strike = fn(rng:random.Generator, hits:Hits, shot:Shot):Hits {
+val strike = fn(rng:random.Generator, hits:Hits, shot:Shot, force:num):Hits {
     val struck = firstHit(hits.rocks, shot, 0)
     match struck {
         nil => hits + {shots: hits.shots :+ shot}
         rock:Rock => {
-            val after = damage(rng, hits, rock)
+            val after = damage(rng, hits, rock, force)
             if (shot.bounces > 0) {
                 val off = ricochet(shot, rock.x, rock.y, rock.id)
                 after + {shots: after.shots :+ off, events: after.events :+ bounceEvent(off)}
@@ -447,11 +447,11 @@ type Sky = {|
     nextId: num, events: list<Event>
 |}
 
-val hurt = fn(rng:random.Generator, sky:Sky, it:ufo.Ufo):Sky {
-    if (it.hp > 1) {
+val hurt = fn(rng:random.Generator, sky:Sky, it:ufo.Ufo, force:num):Sky {
+    if (it.hp > force) {
         sky + {
             ufos: sky.ufos /> map(fn(other:ufo.Ufo):ufo.Ufo {
-                if (other.id == it.id) { other + {hp: other.hp - 1} } else { other }
+                if (other.id == it.id) { other + {hp: other.hp - force} } else { other }
             }),
             events: sky.events :+ craftEvent("hit", it),
         }
@@ -467,14 +467,14 @@ val hurt = fn(rng:random.Generator, sky:Sky, it:ufo.Ufo):Sky {
     }
 }
 
-val shootDown = fn(rng:random.Generator, sky:Sky, shot:Shot):Sky {
+val shootDown = fn(rng:random.Generator, sky:Sky, shot:Shot, force:num):Sky {
     val struck = find(sky.ufos, fn(it) {
         it.id != shot.last && touching(shot.x, shot.y, it.x, it.y, ufo.traitsOf(it.kind).radius + shotRadius)
     })
     match struck {
         nil => sky + {shots: sky.shots :+ shot}
         it:ufo.Ufo => {
-            val after = hurt(rng, sky, it)
+            val after = hurt(rng, sky, it, force)
             if (shot.bounces > 0) {
                 val off = ricochet(shot, it.x, it.y, it.id)
                 after + {shots: after.shots :+ off, events: after.events :+ bounceEvent(off)}
@@ -491,8 +491,8 @@ val shootDown = fn(rng:random.Generator, sky:Sky, shot:Shot):Sky {
 type Both = {| hits: Hits, sky: Sky |}
 
 /** A blow to a rock, keeping the ids and events in step across both halves. */
-val blowRock = fn(rng:random.Generator, both:Both, rock:Rock):Both {
-    val hits = damage(rng, both.hits + {nextId: both.sky.nextId, events: both.sky.events}, rock)
+val blowRock = fn(rng:random.Generator, both:Both, rock:Rock, force:num):Both {
+    val hits = damage(rng, both.hits + {nextId: both.sky.nextId, events: both.sky.events}, rock, force)
     {hits: hits, sky: both.sky + {nextId: hits.nextId, events: hits.events}}
 }
 
@@ -530,13 +530,13 @@ val onLine = fn(all:list<Mark>, x:num, y:num, angle:num):list<Mark> {
     sort(found, fn(a, b) { a.along < b.along })
 }
 
-val strikeMark = fn(rng:random.Generator, both:Both, mark:Mark):Both {
+val strikeMark = fn(rng:random.Generator, both:Both, mark:Mark, force:num):Both {
     match find(both.hits.rocks, fn(it) { it.id == mark.rock }) {
         nil => match find(both.sky.ufos, fn(it) { it.id == mark.craft }) {
             nil => both
-            it:ufo.Ufo => both + {sky: hurt(rng, both.sky, it)}
+            it:ufo.Ufo => both + {sky: hurt(rng, both.sky, it, force)}
         }
-        rock:Rock => blowRock(rng, both, rock)
+        rock:Rock => blowRock(rng, both, rock, force)
     }
 }
 
@@ -546,7 +546,7 @@ val arcEvent = fn(x:num, y:num, dx:num, dy:num):Event {
 }
 
 /** Leaps from `from` to the nearest other thing close by, if there is one. */
-val leap = fn(rng:random.Generator, both:Both, from:Mark):Both {
+val leap = fn(rng:random.Generator, both:Both, from:Mark, force:num):Both {
     val away = fn(it:Mark):num {
         math.hypot(apart(from.x, it.x, width), apart(from.y, it.y, height))
     }
@@ -558,7 +558,7 @@ val leap = fn(rng:random.Generator, both:Both, from:Mark):Both {
     } else {
         val next = near[0]
         val arc = arcEvent(from.x, from.y, space.delta(from.x, next.x, width), space.delta(from.y, next.y, height))
-        strikeMark(rng, both + {sky: both.sky + {events: both.sky.events :+ arc}}, next)
+        strikeMark(rng, both + {sky: both.sky + {events: both.sky.events :+ arc}}, next, force)
     }
 }
 
@@ -574,9 +574,9 @@ val beam = fn(rng:random.Generator, both:Both, ship:Ship, angle:num, stats:power
     val reach = if (stats.pierce || len(line) == 0) { beamRange } else { math.min(beamRange, line[0].along) }
     val arc = arcEvent(x, y, math.cos(angle) * reach, math.sin(angle) * reach)
     val drawn = both + {sky: both.sky + {events: both.sky.events :+ arc}}
-    val after = struck /> reduce(drawn, fn(so, mark) { strikeMark(rng, so, mark) })
+    val after = struck /> reduce(drawn, fn(so, mark) { strikeMark(rng, so, mark, stats.damage) })
     if (stats.bounces > 0 && len(struck) > 0) {
-        leap(rng, after, struck[len(struck) - 1])
+        leap(rng, after, struck[len(struck) - 1], stats.damage)
     } else {
         after
     }
@@ -606,7 +606,7 @@ val doze = fn(rng:random.Generator, both:Both, ship:Ship):Both {
         hits: both.hits + {rocks: both.hits.rocks /> filter(fn(it) { !contains(gone, it.id) })},
         sky: both.sky + {events: both.sky.events + (rocks /> map(fn(it) { rockEvent("break", it) }))},
     }
-    craft /> reduce(cleared, fn(so, it) { so + {sky: hurt(rng, so.sky, it + {hp: 1})} })
+    craft /> reduce(cleared, fn(so, it) { so + {sky: hurt(rng, so.sky, it + {hp: 1}, 1)} })
 }
 
 /** How many craft may be about at once, and which kinds, by wave. */
@@ -713,7 +713,7 @@ export val step = fn(state:State, asking:Input):State {
         rocks: state.rocks /> map(drift), born: [], shots: [],
         nextId: state.nextId, events: opening,
     }
-    val hits = shots /> reduce(start, fn(acc, shot) { strike(rng, acc, shot) })
+    val hits = shots /> reduce(start, fn(acc, shot) { strike(rng, acc, shot, stats.damage) })
     val target = {x: ship.x, y: ship.y, vx: ship.vx, vy: ship.vy}
     val sky:Sky = {
         ufos: state.ufos /> map(fn(it) { ufo.move(it, target) })
@@ -721,7 +721,7 @@ export val step = fn(state:State, asking:Input):State {
         shots: [], pickups: state.pickups /> map(float) /> filter(fn(it) { it.life > 0 }),
         nextId: hits.nextId, events: hits.events,
     }
-    val shot:Both = {hits: hits, sky: hits.shots /> reduce(sky, fn(acc, it) { shootDown(rng, acc, it) })}
+    val shot:Both = {hits: hits, sky: hits.shots /> reduce(sky, fn(acc, it) { shootDown(rng, acc, it, stats.damage) })}
     val zapped = if (firing && stats.lightning) {
         aimed /> reduce(shot, fn(so, turned:num) {
             val angle = ship.angle + turned
@@ -803,7 +803,7 @@ export val step = fn(state:State, asking:Input):State {
             match find(bumped.ufos, fn(it) { it.id == body.craft }) {
                 nil => bumped
                 // A hunter is dealt with below.
-                it:ufo.Ufo => if (it.kind == "hunter") { bumped } else { hurt(rng, bumped, it) }
+                it:ufo.Ufo => if (it.kind == "hunter") { bumped } else { hurt(rng, bumped, it, 1) }
             }
         }
     }
@@ -813,7 +813,7 @@ export val step = fn(state:State, asking:Input):State {
         match find(so.ufos, fn(it) { it.id == body.craft && it.kind == "hunter" }) {
             nil => so
             it:ufo.Ufo => if (ship.shielded) {
-                hurt(rng, so, it + {hp: 1})
+                hurt(rng, so, it + {hp: 1}, 1)
             } else {
                 so + {
                     ufos: so.ufos /> filter(fn(other) { other.id != it.id }),

@@ -250,10 +250,12 @@ val world = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
     hitFlashes(assets, state.rocks, show)
     lights(assets, state)
     bosses(assets, state, show)
+    // Heavy shots are bigger, whatever else colours them.
+    val heavy = state.powers.double > 0
     each(state.shots, fn(it) {
         val colour = if (state.powers.homing > 0) { 0xff7ad9 } else if (it.bounces > 0) { 0x80ff9f } else if (it.pierce) { 0x9bf6ff } else { 0xffe66d }
-        glow(assets, it.x, it.y, 10, colour, 140)
-        arcade.draw(assets.shot, it.x, it.y, {add: true, tint: if (colour == 0xffe66d) { 0xffffff } else { colour }})
+        glow(assets, it.x, it.y, if (heavy) { 16 } else { 10 }, if (heavy && colour == 0xffe66d) { 0xff4d4d } else { colour }, 140)
+        arcade.draw(assets.shot, it.x, it.y, {add: true, scale: if (heavy) { 1.6 } else { 1 }, tint: if (colour == 0xffe66d) { 0xffffff } else { colour }})
     })
     sparks(show)
     each(show.flashes, fn(it) {
