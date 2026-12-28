@@ -5,4 +5,7 @@
 90 up
 120 space left up
 180 space
+200 space down
+220 space e
+221 space
 end 240

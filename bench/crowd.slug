@@ -3,6 +3,7 @@
 val {map, range} = import("slug.std")
 val sim = import("sim")
 val effects = import("effects")
+val ufo = import("ufo")
 
 val rock = fn(i:num):sim.Rock {
     val kind = ["slate", "ember", "iron"][i % 3]
@@ -16,8 +17,13 @@ export val state = fn():sim.State {
     val start = sim.newGame(1)
     start + {
         nextId: 1000,
+        ufos: range(2) /> map(fn(i) {
+            {id: 900 + i, kind: "hunter", hp: 2, x: 500 + i * 40, y: 100, vx: 1, vy: 0, cooldown: 30, age: 0}
+        }),
+        bolts: range(8) /> map(fn(i) { {x: 440 + i * 8, y: 300, vx: 0, vy: 0, life: 50} }),
+        pickups: range(3) /> map(fn(i) { {id: 910 + i, kind: "spread", x: 560, y: 40 + i * 60, vx: 0, vy: 0, life: 500} }),
         rocks: range(300) /> map(fn(i) { rock(i) }),
-        shots: range(40) /> map(fn(i) { {x: i * 16, y: 320, vx: 7, vy: 0, life: 50} }),
+        shots: range(40) /> map(fn(i) { {x: i * 16, y: 320, vx: 7, vy: 0, life: 50, pierce: false, last: 0} }),
     }
 }
 
@@ -31,7 +37,7 @@ export val mixed = fn():sim.State {
     base + {
         rocks: range(300) /> map(fn(i) { rock(i) + {x: 40 + (i * 37) % 360, y: (i * 13) % sim.height} }),
         shots: range(40) /> map(fn(i) {
-            {x: 480 + (i * 3) % 120, y: (i * 9) % sim.height, vx: 0, vy: 0, life: 50}
+            {x: 480 + (i * 3) % 120, y: (i * 9) % sim.height, vx: 0, vy: 0, life: 50, pierce: false, last: 0}
         }),
     }
 }
@@ -41,7 +47,7 @@ export val show = fn():effects.Effects {
     val crashes = range(8) /> map(fn(i) {
         {
             kind: "crash", x: 40 + i * 75, y: 60 + (i % 3) * 110, vx: 0, vy: 0, angle: 0,
-            size: 0, id: 0, rock: "",
+            size: 0, id: 0, what: "",
         }
     })
     effects.step(effects.start(1), state() + {events: crashes})

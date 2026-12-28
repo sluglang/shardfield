@@ -5,7 +5,7 @@ val effects = import("effects")
 val sound = import("sound")
 
 val event = fn(kind:str, x:num, y:num):sim.Event {
-    {kind: kind, x: x, y: y, vx: 0, vy: 0, angle: 0, size: 2, id: 5, rock: "slate"}
+    {kind: kind, x: x, y: y, vx: 0, vy: 0, angle: 0, size: 2, id: 5, what: "slate"}
 }
 
 val quiet = fn():sim.State {

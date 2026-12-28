@@ -1,0 +1,65 @@
+// Power-ups. Each runs on its own timer, and `stats` turns whichever are
+// running into how the ship behaves, so that any of them combine.
+
+val math = import("slug.math")
+
+export val duration = 600
+
+export val kinds = ["spread", "rapid", "pierce", "boost", "dynamo"]
+
+export type Powers = {| spread: num, rapid: num, pierce: num, boost: num, dynamo: num |}
+
+export val none:Powers = {spread: 0, rapid: 0, pierce: 0, boost: 0, dynamo: 0}
+
+export type Stats = {|
+    fireDelay: num, shots: num, pierce: bool,
+    thrust: num, turn: num, maxSpeed: num,
+    drain: num, recharge: num
+|}
+
+export val stats = fn(p:Powers):Stats {
+    val boosted = p.boost > 0
+    val powered = p.dynamo > 0
+    {
+        fireDelay: if (p.rapid > 0) { 5 } else { 10 },
+        shots: if (p.spread > 0) { 3 } else { 1 },
+        pierce: p.pierce > 0,
+        thrust: if (boosted) { 0.2 } else { 0.12 },
+        turn: if (boosted) { 0.11 } else { 0.08 },
+        maxSpeed: if (boosted) { 7 } else { 5 },
+        drain: if (powered) { 0.25 } else { 0.6 },
+        recharge: if (powered) { 0.6 } else { 0.2 },
+    }
+}
+
+/** Starts a power, or starts its time again. */
+export val grant = fn(p:Powers, kind:str):Powers {
+    match kind {
+        "spread" => p + {spread: duration}
+        "rapid" => p + {rapid: duration}
+        "pierce" => p + {pierce: duration}
+        "boost" => p + {boost: duration}
+        "dynamo" => p + {dynamo: duration}
+        _ => p
+    }
+}
+
+export val tick = fn(p:Powers):Powers {
+    {
+        spread: math.max(p.spread - 1, 0), rapid: math.max(p.rapid - 1, 0),
+        pierce: math.max(p.pierce - 1, 0), boost: math.max(p.boost - 1, 0),
+        dynamo: math.max(p.dynamo - 1, 0),
+    }
+}
+
+/** The steps a power has left. */
+export val remaining = fn(p:Powers, kind:str):num {
+    match kind {
+        "spread" => p.spread
+        "rapid" => p.rapid
+        "pierce" => p.pierce
+        "boost" => p.boost
+        "dynamo" => p.dynamo
+        _ => 0
+    }
+}

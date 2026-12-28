@@ -1,0 +1,108 @@
+// The other craft: how each kind flies and shoots. All of it is pure but for
+// the random source the caller hands in.
+
+val math = import("slug.math")
+val random = import("slug.random")
+val space = import("space")
+
+export type Traits = {|
+    radius: num, hp: num, speed: num, turn: num, fireEvery: num,
+    boltSpeed: num, life: num
+|}
+
+export val kinds:map<str, Traits> = {
+    // Weaves across the field and shoots roughly your way.
+    drifter: {radius: 9, hp: 1, speed: 1.2, turn: 0, fireEvery: 90, boltSpeed: 2.5, life: 1500},
+    // Keeps its distance and shoots where you will be.
+    gunner: {radius: 10, hp: 3, speed: 0.8, turn: 0, fireEvery: 120, boltSpeed: 3.5, life: 1500},
+    // Comes after you, but cannot turn sharply.
+    hunter: {radius: 9, hp: 2, speed: 2.2, turn: 0.035, fireEvery: 150, boltSpeed: 3, life: 2400},
+}
+
+export type Ufo = {|
+    id: num, kind: str, hp: num, x: num, y: num, vx: num, vy: num,
+    cooldown: num, age: num
+|}
+
+export type Bolt = {| x: num, y: num, vx: num, vy: num, life: num |}
+
+/** What a craft aims at. */
+export type Target = {x: num, y: num, vx: num, vy: num}
+
+export val traitsOf = fn(kind:str):Traits {
+    kinds[kind] ?? missing(kind)
+}
+
+val missing = fn(kind:str):never {
+    throw Error(type = "shardfield.missing", msg = "no craft " + kind)
+}
+
+export val arrive = fn(rng:random.Generator, id:num, kind:str, x:num, y:num):Ufo {
+    val side = rng.pick([-1, 1])
+    val traits = traitsOf(kind)
+    {
+        id: id, kind: kind, hp: traits.hp, x: x, y: y,
+        vx: side * traits.speed, vy: 0, cooldown: traits.fireEvery, age: 0,
+    }
+}
+
+val weave = fn(it:Ufo, traits:Traits):Ufo {
+    it + {vy: math.sin(it.age / 30) * traits.speed}
+}
+
+/** Closes to a middle range and backs away from anything nearer. */
+val standOff = fn(it:Ufo, traits:Traits, target:Target):Ufo {
+    val away = math.hypot(space.delta(it.x, target.x, space.width), space.delta(it.y, target.y, space.height))
+    val way = if (away > 220) { 1 } else if (away < 150) { -1 } else { 0 }
+    val heading = space.toward(it.x, it.y, target.x, target.y)
+    it + {
+        vx: it.vx * 0.96 + math.cos(heading) * way * traits.speed * 0.04,
+        vy: it.vy * 0.96 + math.sin(heading) * way * traits.speed * 0.04,
+    }
+}
+
+val chase = fn(it:Ufo, traits:Traits, target:Target):Ufo {
+    val now = math.atan2(it.vy, it.vx)
+    val wanted = space.toward(it.x, it.y, target.x, target.y)
+    // The difference, brought into (-pi, pi].
+    val off = math.atan2(math.sin(wanted - now), math.cos(wanted - now))
+    val heading = now + math.max(0 - traits.turn, math.min(traits.turn, off))
+    it + {vx: math.cos(heading) * traits.speed, vy: math.sin(heading) * traits.speed}
+}
+
+export val move = fn(it:Ufo, target:Target):Ufo {
+    val traits = traitsOf(it.kind)
+    val steered = match it.kind {
+        "drifter" => weave(it, traits)
+        "gunner" => standOff(it, traits, target)
+        _ => chase(it, traits, target)
+    }
+    steered + {
+        x: space.wrap(it.x + steered.vx, space.width),
+        y: space.wrap(it.y + steered.vy, space.height),
+        cooldown: math.max(it.cooldown - 1, 0),
+        age: it.age + 1,
+    }
+}
+
+/** Where a gunner points: at where the target will be when the bolt arrives. */
+export val lead = fn(it:Ufo, target:Target):num {
+    val dx = space.delta(it.x, target.x, space.width)
+    val dy = space.delta(it.y, target.y, space.height)
+    val time = math.hypot(dx, dy) / traitsOf(it.kind).boltSpeed
+    math.atan2(dy + target.vy * time, dx + target.vx * time)
+}
+
+export val shoot = fn(rng:random.Generator, it:Ufo, target:Target):Bolt {
+    val traits = traitsOf(it.kind)
+    val angle = match it.kind {
+        "drifter" => space.toward(it.x, it.y, target.x, target.y) + rng.float() - 0.5
+        "gunner" => lead(it, target)
+        _ => space.toward(it.x, it.y, target.x, target.y)
+    }
+    {
+        x: it.x, y: it.y,
+        vx: math.cos(angle) * traits.boltSpeed, vy: math.sin(angle) * traits.boltSpeed,
+        life: 110,
+    }
+}

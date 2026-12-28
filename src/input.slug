@@ -9,5 +9,7 @@ export val read = fn():sim.Input {
         right: arcade.down("right") || arcade.down("d"),
         thrust: arcade.down("up") || arcade.down("w"),
         fire: arcade.down("space"),
+        shield: arcade.down("down") || arcade.down("s"),
+        teleport: arcade.pressed("shift") || arcade.pressed("e"),
     }
 }

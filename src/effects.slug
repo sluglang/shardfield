@@ -80,7 +80,7 @@ val burst = fn(rng:random.Generator, tick:num, so:Burst, event:sim.Event):Burst 
         x: event.x, y: event.y, vx: event.vx * 0.5, vy: event.vy * 0.5,
         heading: 0, arc: 2 * math.pi,
     }
-    val colours = debris[event.rock] ?? [0xffffff]
+    val colours = debris[event.what] ?? [0xffffff]
     val flash = fn(radius:num, life:num, colour:num, id:num):Flash {
         {x: event.x, y: event.y, born: tick, life: life, radius: radius, colour: colour, id: id}
     }
@@ -113,6 +113,36 @@ val burst = fn(rng:random.Generator, tick:num, so:Burst, event:sim.Event):Burst 
             }),
             flashes: so.flashes :+ flash(60, 24, 0x88ccff, 0),
             shake: maxShake,
+        }
+        "shield" => so + {flashes: so.flashes :+ flash(22, 10, 0x36f1cd, 0)}
+        "bump", "block" => so + {
+            particles: so.particles + spray(rng, tick, around + {
+                count: 12, speed: 3, life: 18, size: 2, colours: [0xffffff, 0x36f1cd],
+            }),
+            flashes: so.flashes :+ flash(24, 10, 0x36f1cd, 0),
+            shake: math.max(so.shake, 1.5),
+        }
+        "vanish", "arrive" => so + {
+            particles: so.particles + spray(rng, tick, around + {
+                count: 24, speed: 3, life: 24, size: 2, colours: [0xc084fc, 0xffffff],
+            }),
+            flashes: so.flashes :+ flash(30, 14, 0xc084fc, 0),
+        }
+        "powerup" => so + {
+            particles: so.particles + spray(rng, tick, around + {
+                count: 20, speed: 2.5, life: 26, size: 2, colours: [0xffe66d, 0xffffff],
+            }),
+            flashes: so.flashes :+ flash(34, 16, 0xffe66d, 0),
+        }
+        "drop" => so + {flashes: so.flashes :+ flash(20, 18, 0xffffff, 0)}
+        "ufo" => so + {flashes: so.flashes :+ flash(40, 30, 0xff4d6d, 0)}
+        "hit" => so + {flashes: so.flashes :+ flash(18, 8, 0xffffff, event.id)}
+        "boom" => so + {
+            particles: so.particles + spray(rng, tick, around + {
+                count: 40, speed: 3.5, life: 40, size: 2, colours: [0xff4d6d, 0xffd166, 0xffffff],
+            }),
+            flashes: so.flashes :+ flash(36, 16, 0xff4d6d, 0),
+            shake: math.max(so.shake, 3),
         }
         "wave" => so + {
             particles: so.particles + spray(rng, tick, around + {

@@ -31,6 +31,8 @@ export val aScriptedRunRepeats = fn() {
     test.assertTrue(containsText(first.drawing, "WAVE 1"), "the HUD was not drawn")
     test.assertTrue(containsText(first.sounds, "effect fire"), "no shot was heard")
     test.assertTrue(containsText(first.sounds, "effect thrust"), "no thrust was heard")
+    test.assertTrue(containsText(first.sounds, "effect shield"), "the shield was not raised")
+    test.assertTrue(containsText(first.sounds, "effect vanish"), "there was no teleport")
     // Not `assertEqual`, whose failure would print both runs whole.
     test.assertTrue(first == scripted(), "two runs differed")
 }

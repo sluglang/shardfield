@@ -1,0 +1,48 @@
+// The field, which wraps at every edge.
+
+val math = import("slug.math")
+
+export val width = 640
+export val height = 360
+
+/** `value` brought into [0, `limit`). `%` alone keeps a negative sign. */
+export val wrap = fn(value:num, limit:num):num {
+    ((value % limit) + limit) % limit
+}
+
+/**
+ * The shortest distance between two places on an axis that wraps at `limit`,
+ * both already within it.
+ */
+export val apart = fn(a:num, b:num, limit:num):num {
+    val straight = if (a > b) { a - b } else { b - a }
+    if (straight * 2 > limit) { limit - straight } else { straight }
+}
+
+/** The shortest way from `from` to `to` on such an axis, with its sign. */
+export val delta = fn(from:num, to:num, limit:num):num {
+    val straight = to - from
+    if (straight * 2 > limit) {
+        straight - limit
+    } else if (straight * 2 < 0 - limit) {
+        straight + limit
+    } else {
+        straight
+    }
+}
+
+/** The angle from one place toward another, the short way round. */
+export val toward = fn(fromX:num, fromY:num, toX:num, toY:num):num {
+    math.atan2(delta(fromY, toY, height), delta(fromX, toX, width))
+}
+
+export val touching = fn(ax:num, ay:num, bx:num, by:num, reach:num):bool {
+    // Most pairs are far apart up or down, the shorter axis: settle those first.
+    val dy = apart(ay, by, height)
+    if (dy >= reach) {
+        false
+    } else {
+        val dx = apart(ax, bx, width)
+        dx * dx + dy * dy < reach * reach
+    }
+}

@@ -1,0 +1,229 @@
+// Shields, teleport, power-ups and the other craft.
+val test = import("slug.test")
+val math = import("slug.math")
+val {all, contains, filter, map, range, reduce} = import("slug.std")
+val sim = import("sim")
+val powers = import("powers")
+val ufo = import("ufo")
+val sound = import("sound")
+
+val still = fn(id:num, kind:str, size:num, x:num, y:num):sim.Rock {
+    {id: id, kind: kind, size: size, hp: sim.kindOf(kind).hits, x: x, y: y, vx: 0, vy: 0, angle: 0, spin: 0}
+}
+
+// Far from the ship, so that the field is never cleared.
+val bystander = still(99, "slate", 1, 40, 40)
+
+// A game with one rock out of the way, no craft coming, and nothing to spare the ship.
+val world = fn():sim.State {
+    val start = sim.newGame(1)
+    start + {rocks: [bystander], nextId: 100, ufoTimer: 100000, ship: start.ship + {safe: 0}}
+}
+
+val steps = fn(state:sim.State, input:sim.Input, count:num):sim.State {
+    range(count) /> reduce(state, fn(now, i) { sim.step(now, input) })
+}
+
+val kindsOf = fn(state:sim.State):list<str> {
+    state.events /> map(fn(event) { event.kind })
+}
+
+val shielding = sim.idle + {shield: true}
+val firing = sim.idle + {fire: true}
+val jumping = sim.idle + {teleport: true}
+
+val craftAt = fn(kind:str, x:num, y:num):ufo.Ufo {
+    {id: 50, kind: kind, hp: ufo.traitsOf(kind).hp, x: x, y: y, vx: 0, vy: 0, cooldown: 1000, age: 0}
+}
+
+val shotAt = fn(x:num, y:num, pierce:bool):sim.Shot {
+    {x: x, y: y, vx: 0, vy: 0, life: 10, pierce: pierce, last: 0}
+}
+
+@test
+export val theShieldDrainsAndRecharges = fn() {
+    val up = steps(world(), shielding, 50)
+    test.assertTrue(up.ship.shielded)
+    test.assertNear(up.ship.energy, 70, 0.01)
+    val down = steps(up, sim.idle, 50)
+    test.assertFalse(down.ship.shielded)
+    test.assertNear(down.ship.energy, 80, 0.01)
+}
+
+@test
+export val anEmptiedShieldStaysDownForAWhile = fn() {
+    val empty = steps(world(), shielding, 200)
+    test.assertTrue(empty.ship.locked)
+    test.assertFalse(sim.step(empty, shielding).ship.shielded)
+    // 30 charge at 0.2 a step.
+    val ready = steps(empty, sim.idle, 160)
+    test.assertFalse(ready.ship.locked)
+    test.assertTrue(sim.step(ready, shielding).ship.shielded)
+}
+
+@test
+export val theShieldTakesAHitForOneCharge = fn() {
+    val start = world()
+    val on = still(1, "slate", 2, start.ship.x + 15, start.ship.y)
+    val after = sim.step(start + {rocks: [on, bystander]}, shielding)
+    test.assertEqual(after.crashes, 0)
+    test.assertTrue(contains(kindsOf(after), "bump"))
+    test.assertNear(after.ship.energy, 100 - 0.6 - sim.bumpCost, 0.01)
+    test.assertTrue(after.ship.vx < 0, "the ship is thrown away from the rock")
+    // Still touching a step later, but not charged again.
+    val next = sim.step(after, shielding)
+    test.assertNear(next.ship.energy, after.ship.energy - 0.6, 0.01)
+}
+
+@test
+export val theShieldStopsBolts = fn() {
+    val start = world()
+    val bolt = {x: start.ship.x + 10, y: start.ship.y, vx: -1, vy: 0, life: 20}
+    val blocked = sim.step(start + {bolts: [bolt]}, shielding)
+    test.assertEqual(blocked.crashes, 0)
+    test.assertEqual(len(blocked.bolts), 0)
+    test.assertTrue(contains(kindsOf(blocked), "block"))
+    test.assertEqual(sim.step(start + {bolts: [bolt]}, sim.idle).crashes, 1)
+}
+
+@test
+export val teleportCostsChargeAndMoves = fn() {
+    val start = world()
+    val after = sim.step(start, jumping)
+    test.assertNear(after.ship.energy, 100 - sim.warpCost, 0.01)
+    test.assertTrue(after.ship.x != start.ship.x || after.ship.y != start.ship.y)
+    test.assertEqual(after.ship.safe, 0)
+    test.assertEqual(kindsOf(after), ["vanish", "arrive"])
+}
+
+@test
+export val teleportIsRefusedWhenChargeIsLow = fn() {
+    val start = world()
+    val low = start + {ship: start.ship + {energy: 20}}
+    val after = sim.step(low, jumping)
+    test.assertEqual([after.ship.x, after.ship.y], [start.ship.x, start.ship.y])
+    test.assertEqual(kindsOf(after), ["denied"])
+}
+
+val with = fn(names:list<str>):sim.State {
+    val start = world()
+    start + {powers: names /> reduce(start.powers, fn(p, kind) { powers.grant(p, kind) })}
+}
+
+@test
+export val spreadAndRapidCombine = fn() {
+    val after = steps(with(["spread", "rapid"]), firing, 6)
+    // Two volleys of three, five steps apart.
+    test.assertEqual(len(after.shots), 6)
+}
+
+@test
+export val spreadAndPierceCombine = fn() {
+    val after = sim.step(with(["spread", "pierce"]), firing)
+    test.assertEqual(len(after.shots), 3)
+    test.assertTrue(all(after.shots, fn(it) { it.pierce }))
+}
+
+@test
+export val dynamoMakesTheShieldLast = fn() {
+    test.assertNear(steps(with(["dynamo"]), shielding, 100).ship.energy, 75, 0.01)
+}
+
+@test
+export val powersRunOut = fn() {
+    val later = steps(with(["rapid"]), sim.idle, powers.duration)
+    test.assertEqual(later.powers, powers.none)
+}
+
+@test
+export val touchingAPickupGrantsIt = fn() {
+    val start = world()
+    val here = {id: 7, kind: "boost", x: start.ship.x, y: start.ship.y, vx: 0, vy: 0, life: 100}
+    val after = sim.step(start + {pickups: [here]}, sim.idle)
+    test.assertEqual(after.powers.boost, powers.duration)
+    test.assertEqual(len(after.pickups), 0)
+    test.assertTrue(contains(kindsOf(after), "powerup"))
+}
+
+@test
+export val aCrashLosesThePowers = fn() {
+    val start = with(["spread", "boost"])
+    val on = still(1, "slate", 2, start.ship.x, start.ship.y)
+    test.assertEqual(sim.step(start + {rocks: [on, bystander]}, sim.idle).powers, powers.none)
+}
+
+@test
+export val aPiercingShotCracksIronOnce = fn() {
+    val start = world() + {rocks: [still(1, "iron", 3, 200, 100), bystander]}
+    val after = steps(start + {shots: [shotAt(200, 100, true)]}, sim.idle, 4)
+    test.assertEqual(after.rocks /> filter(fn(it) { it.id == 1 }) /> map(fn(it) { it.hp }), [2])
+    test.assertEqual(len(after.shots), 1)
+}
+
+@test
+export val shootingDownACraftLeavesAPickup = fn() {
+    val start = world() + {ufos: [craftAt("gunner", 200, 100)]}
+    val hit = fn(state:sim.State):sim.State {
+        sim.step(state + {shots: [shotAt(state.ufos[0].x, state.ufos[0].y, false)]}, sim.idle)
+    }
+    val twice = hit(hit(start))
+    test.assertEqual(twice.ufos[0].hp, 1)
+    val done = hit(twice)
+    test.assertEqual(len(done.ufos), 0)
+    test.assertEqual(len(done.pickups), 1)
+    test.assertTrue(contains(kindsOf(done), "boom"))
+}
+
+@test
+export val craftArriveInTimeAndDoNotHoldUpAWave = fn() {
+    val arrived = sim.step(world() + {ufoTimer: 1}, sim.idle)
+    test.assertEqual(arrived.ufos /> map(fn(it) { it.kind }), ["drifter"])
+    val cleared = sim.step(arrived + {rocks: []}, sim.idle)
+    test.assertEqual(cleared.wave, 2)
+    test.assertEqual(len(cleared.ufos), 1)
+}
+
+val target = {x: 630, y: 100, vx: 0, vy: 0}
+
+@test
+export val theHunterTurnsTheShortWayButSlowly = fn() {
+    // The target is just across the left edge, and the hunter faces away.
+    val hunter = craftAt("hunter", 20, 100) + {vx: 2.2}
+    val turned = ufo.move(hunter, target)
+    test.assertNear(math.abs(math.atan2(turned.vy, turned.vx)), ufo.traitsOf("hunter").turn, 0.001)
+    val later = range(200) /> reduce(hunter, fn(now, i) { ufo.move(now, target) })
+    test.assertTrue(sim.apart(later.x, target.x, sim.width) < 90)
+}
+
+@test
+export val theGunnerLeadsAcrossAnEdge = fn() {
+    val gunner = craftAt("gunner", 20, 100)
+    // Straight left, over the edge.
+    test.assertNear(math.abs(ufo.lead(gunner, target)), math.pi, 0.001)
+    // A target moving down is aimed at below.
+    test.assertTrue(math.sin(ufo.lead(gunner, target + {vy: 2})) > 0.3)
+}
+
+@test
+export val aLaterStartHasCraftSooner = fn() {
+    val late = sim.newGame(1, 3)
+    test.assertEqual(late.wave, 3)
+    test.assertEqual(len(late.rocks), 6)
+    test.assertTrue(late.ufoTimer < sim.newGame(1).ufoTimer)
+}
+
+@test
+export val everyEventHasASound = fn() {
+    val kinds = [
+        "fire", "crack", "break", "crash", "wave", "shield", "bump", "block", "vanish",
+        "arrive", "denied", "drop", "powerup", "ufo", "bolt", "hit", "boom",
+    ]
+    val events = kinds /> map(fn(kind:str):sim.Event {
+        {kind: kind, x: 0, y: 0, vx: 0, vy: 0, angle: 0, size: 2, id: 0, what: ""}
+    })
+    val state = world() + {tick: 120, events: events, ufos: [craftAt("drifter", 1, 1)]}
+    val cues = sound.cues(state + {ship: state.ship + {thrusting: true}})
+    test.assertEqual(len(cues), len(kinds) + 2)
+    test.assertTrue(all(cues, fn(cue) { contains(sound.names, cue.name) }))
+    test.assertTrue(len(sound.names) <= 32)
+}

@@ -127,3 +127,17 @@ Would help:
   Broken pipe (os error 32)``, code `native`, with a source excerpt.
 - Instead: read the whole output.
 - Would help: ending quietly on a closed pipe, as command line tools do.
+
+## 2026-12-28: a line cannot start with `+` (Slug 0.12.0)
+
+- Tried: a list built over several lines, each continuation starting `+ (...)`.
+- Happened: `expected expression` at the `+`. A line starting `/>` continues.
+- Instead: `+` at the end of each line.
+- Would help: the continuation rule in `language.md`, or a message naming it.
+
+## 2026-12-28: milestone 3 (Slug 0.12.0)
+
+- Match alternatives written `"bump" | "block" =>`: the message said to use `,`,
+  showed an example and counted both places. Worked well.
+- Heavy scene with craft, bolts and pickups: `step` 2.9 ms, effects 0.06 ms,
+  draw calls 2.6 ms, 5.5 ms of 8.

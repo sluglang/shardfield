@@ -20,6 +20,8 @@ failures before changing the environment.
 - Source modules and their responsibilities: keep simulation, rendering,
   input and sound in separate modules under `src/`; record them here.
   - `sim`: state and the pure `step`; never imports `slug.arcade`.
+  - `space`: the wrapping field. `powers`: power-up timers and what they do.
+    `ufo`: how each craft flies and shoots. All pure.
   - `input`: keys to `sim.Input`.
   - `render`: draws a state. `art`: textures made by code, loaded once.
   - `effects`: particles, flashes, shake and star drift; a pure step after
@@ -34,7 +36,8 @@ failures before changing the environment.
   reads `/dev/stdout`).
 - Timing: `slug bench/step.slug` (headless) and `slug bench/draw.slug` (opens a
   window for a few seconds).
-- Required configuration and sample values: none.
+- Required configuration and sample values: none. `--shardfield.wave=N` starts
+  at a later wave, for trying things.
 - Language and tooling problems go in `docs/papercuts.md`.
 
 ## Working rules

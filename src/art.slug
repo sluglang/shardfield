@@ -8,7 +8,9 @@ val sim = import("sim")
 
 export type Art = {|
     ship: arcade.Texture, flame: arcade.Texture, shot: arcade.Texture,
-    glow: arcade.Texture, rocks: map<str, arcade.Texture>
+    glow: arcade.Texture, rocks: map<str, arcade.Texture>,
+    bolt: arcade.Texture, craft: map<str, arcade.Texture>,
+    pickups: map<str, arcade.Texture>
 |}
 
 val hex = "0123456789abcdef"
@@ -88,6 +90,91 @@ val rockTextures = fn():map<str, arcade.Texture> {
     })
 }
 
+val craftTextures = fn():map<str, arcade.Texture> {
+    {
+        // A flat saucer.
+        drifter: arcade.picture(
+            [
+                "........wwwwww........",
+                "......wwccccccww......",
+                ".....wccccccccccw.....",
+                "..rrrrrrrrrrrrrrrrrr..",
+                "rrrryyrrrryyrrrryyrrrr",
+                "..rrrrrrrrrrrrrrrrrr..",
+                ".....ddddddddddd......",
+                ".......dd....dd.......",
+            ],
+            {w: 0xffffff, c: 0x9bf6ff, r: 0xc9485b, y: 0xffe66d, d: 0x7a2c3a},
+        ),
+        // A squat gun platform.
+        gunner: arcade.picture(
+            [
+                "..........mm..........",
+                "..........mm..........",
+                ".....gggggmmggggg.....",
+                "....gggggggggggggg....",
+                "...ggooggggggggoogg...",
+                "..gggooggwwwwggooggg..",
+                "..gggggggwwwwggggggg..",
+                "..dddggggggggggggddd..",
+                "..ddd.dddddddddd.ddd..",
+                "..ddd............ddd..",
+            ],
+            {m: 0xd8d8e8, g: 0x6a994e, o: 0xff9f1c, w: 0xffffff, d: 0x386641},
+        ),
+        // A dart with a single eye. Points east.
+        hunter: arcade.picture(
+            [
+                "pp..................",
+                ".pppp...............",
+                "..ppppppp...........",
+                "...pppmmmmmm........",
+                "....pmmmmmmmmmm.....",
+                "....mmmmwwwmmmmmmm..",
+                "....mmmmwkwmmmmmmmmm",
+                "....mmmmwwwmmmmmmm..",
+                "....pmmmmmmmmmm.....",
+                "...pppmmmmmm........",
+                "..ppppppp...........",
+                ".pppp...............",
+                "pp..................",
+            ],
+            {p: 0x7b2cbf, m: 0xff4d6d, w: 0xffffff, k: 0x10002b},
+        ),
+    }
+}
+
+/** Each power's mark, told apart by shape as well as colour. */
+val pickupTextures = fn():map<str, arcade.Texture> {
+    {
+        // Three shots fanning out.
+        spread: arcade.picture(
+            ["a....a....a", "aa...a...aa", ".aa..a..aa.", "..aa.a.aa..", "...aaaaa...", "....aaa....", ".....a....."],
+            {a: 0xffd166},
+        ),
+        // Two chevrons.
+        rapid: arcade.picture(
+            [".....a.....", "...aa.aa...", ".aa.....aa.", ".....a.....", "...aa.aa...", ".aa.....aa."],
+            {a: 0xff7b39},
+        ),
+        // An arrow through a bar.
+        pierce: arcade.picture(
+            [".....a.....", "....aaa....", "...aaaaa...", ".....a.....", "bbbb.a.bbbb", ".....a.....", ".....a....."],
+            {a: 0xffffff, b: 0x9bf6ff},
+        ),
+        // A rising flame.
+        boost: arcade.picture(
+            [".....a.....", "....aaa....", "...aabaa...", "..aabbbaa..", "..abbbbba..", "..aabbbaa..", "...aaaaa..."],
+            {a: 0x36f1cd, b: 0xffffff},
+        ),
+        // A lightning bolt.
+        dynamo: arcade.picture(
+            [".....aaaa..", "....aaa....", "...aaa.....", "..aaaaaaa..", ".....aaa...", "....aa.....", "...a......."],
+            {a: 0xc084fc},
+        ),
+    }
+}
+
 export val load = fn():Art {
     {
         // Points east, the simulation's angle 0.
@@ -128,5 +215,11 @@ export val load = fn():Art {
         ),
         glow: glowTexture(),
         rocks: rockTextures(),
+        bolt: arcade.picture(
+            [".rr.", "rwwr", "rwwr", ".rr."],
+            {r: 0xff4d6d, w: 0xffd6de},
+        ),
+        craft: craftTextures(),
+        pickups: pickupTextures(),
     }
 }

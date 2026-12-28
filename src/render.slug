@@ -2,10 +2,13 @@
 
 val arcade = import("slug.arcade")
 val math = import("slug.math")
-val {any, each, must, range} = import("slug.std")
+val {any, each, filter, must, range} = import("slug.std")
+val {upper} = import("slug.string")
 val sim = import("sim")
 val art = import("art")
 val effects = import("effects")
+val powers = import("powers")
+val ufo = import("ufo")
 
 /** Calls `paint` at (`x`, `y`), and again across each edge it reaches over. */
 val wrapped = fn(x:num, y:num, reach:num, paint:fn(num, num):any|nil):nil {
@@ -113,15 +116,64 @@ val sparks = fn(show:effects.Effects):nil {
     })
 }
 
+// A pickup fades as its time runs out.
+val fading = fn(life:num):num {
+    int(255 * math.min(1, life / 90))
+}
+
+val pickups = fn(assets:art.Art, all:list<sim.Pickup>):nil {
+    each(all, fn(it) {
+        val picture = must(assets.pickups[it.kind], "no art for " + it.kind)
+        wrapped(it.x, it.y, 16, fn(x, y) { arcade.draw(picture, x, y, {alpha: fading(it.life), scale: 1.5}) })
+    })
+}
+
+val craft = fn(assets:art.Art, all:list<ufo.Ufo>):nil {
+    each(all, fn(it) {
+        val picture = must(assets.craft[it.kind], "no art for " + it.kind)
+        // Only the hunter turns to face where it goes. A craft about to leave fades.
+        val angle = if (it.kind == "hunter") { math.degrees(math.atan2(it.vy, it.vx)) } else { 0 }
+        val alpha = fading(ufo.traitsOf(it.kind).life - it.age)
+        wrapped(it.x, it.y, 20, fn(x, y) { arcade.draw(picture, x, y, {angle: angle, alpha: alpha}) })
+    })
+}
+
+/** The light round pickups, bolts and craft, and a raised shield. */
+val lights = fn(assets:art.Art, state:sim.State):nil {
+    each(state.pickups, fn(it) {
+        val alpha = fading(it.life)
+        val beat = 1 + 0.15 * math.sin(state.tick * 0.15)
+        wrapped(it.x, it.y, 20, fn(x, y) {
+            glow(assets, x, y, 22 * beat, 0x88aaff, alpha * 0.25)
+            arcade.circle(x, y, 13 * beat, 0xaaccff, {fill: false, alpha: int(alpha * 0.7), add: true})
+        })
+    })
+    each(state.bolts, fn(it) {
+        glow(assets, it.x, it.y, 9, 0xff4d6d, 170)
+        arcade.draw(assets.bolt, it.x, it.y, {add: true})
+    })
+    val it = state.ship
+    if (it.shielded) {
+        wrapped(it.x, it.y, 24, fn(x, y) {
+            glow(assets, x, y, 24, 0x36f1cd, 110)
+            arcade.circle(x, y, sim.shieldRadius, 0x9bf6ff, {fill: false, add: true, thickness: 1.5})
+        })
+    }
+}
+
 val world = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
     stars(show)
     emberLight(assets, state.rocks)
     rocks(assets, state.rocks)
+    pickups(assets, state.pickups)
+    craft(assets, state.ufos)
     // Everything from here to the ship adds light.
     hitFlashes(assets, state.rocks, show)
+    lights(assets, state)
     each(state.shots, fn(it) {
-        glow(assets, it.x, it.y, 10, 0xffe66d, 140)
-        arcade.draw(assets.shot, it.x, it.y, {add: true})
+        val colour = if (it.pierce) { 0x9bf6ff } else { 0xffe66d }
+        glow(assets, it.x, it.y, 10, colour, 140)
+        arcade.draw(assets.shot, it.x, it.y, {add: true, tint: if (it.pierce) { colour } else { 0xffffff }})
     })
     sparks(show)
     each(show.flashes, fn(it) {
@@ -129,6 +181,22 @@ val world = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
         glow(assets, it.x, it.y, it.radius * (1.6 - strength * 0.6), it.colour, 190 * strength)
     })
     ship(assets, state.ship, state.tick)
+}
+
+/** The shield's charge, and what powers are running. */
+val gauges = fn(state:sim.State):nil {
+    val it = state.ship
+    arcade.text(8, 36, "SHIELD", 0x8899bb)
+    arcade.rect(52, 38, 62, 6, 0x333a55, {fill: false})
+    arcade.rect(53, 39, it.energy * 0.6, 4, if (it.locked) { 0xd1495b } else { 0x36f1cd })
+    // Where teleporting becomes possible.
+    arcade.rect(53 + sim.warpCost * 0.6, 37, 1, 8, 0xc084fc)
+    val running = powers.kinds /> filter(fn(kind) { powers.remaining(state.powers, kind) > 0 })
+    each(range(len(running)), fn(i:num) {
+        val kind = running[i]
+        val seconds = int((powers.remaining(state.powers, kind) + 59) / 60)
+        arcade.text(8, 52 + i * 14, "${upper(kind)} $seconds", 0xffe66d)
+    })
 }
 
 export val draw = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
@@ -139,4 +207,5 @@ export val draw = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil 
     // The words stay still.
     arcade.text(8, 8, "WAVE ${state.wave}", 0x8899bb)
     arcade.text(8, 22, "CRASHES ${state.crashes}", 0x8899bb)
+    gauges(state)
 }

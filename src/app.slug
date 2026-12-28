@@ -16,7 +16,8 @@ type App = {| game: sim.State, show: effects.Effects, art: art.Art |}
 export val play = fn(seed:num):nil {
     val load = fn():App {
         sound.load()
-        {game: sim.newGame(seed), show: effects.start(seed), art: art.load()}
+        // `--shardfield.wave=3` starts later, to try what comes then.
+        {game: sim.newGame(seed, cfg("shardfield.wave", 1)), show: effects.start(seed), art: art.load()}
     }
     val update = fn(app:App):App|nil {
         if (arcade.pressed("escape")) {
