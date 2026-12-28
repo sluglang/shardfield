@@ -2,8 +2,14 @@
 
 An original arcade game written in Slug. See [BRIEF.md](BRIEF.md).
 
-Arrows or WASD to turn and thrust, space to fire, Escape to quit. Hold Down
-or S for the shield; tap Left Shift or E to teleport. Both spend the same charge.
+Space starts a game. Arrows or WASD to turn and thrust, space to fire. Hold
+Down or S for the shield; tap Left Shift or E to teleport. Both spend the same
+charge. P or Tab pauses. Escape pauses too, goes back to the title from there,
+and quits at the title.
+
+You have three ships, and another every 40,000 points. Quick kills in a row
+multiply the score. Every fifth wave brings a boss. The best eight scores are
+kept in `scores.json`; wait on the title to watch the game play itself.
 
 Power-ups drop from broken rocks now and then, and always from a downed craft.
 They stack: spread (three shots), rapid (twice the fire rate), pierce (shots go

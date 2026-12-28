@@ -15,15 +15,20 @@ failures before changing the environment.
   language. Read `BRIEF.md` before doing anything.
 - Supported Slug revision and runner path: release 0.12.0, `slug` on `PATH`
   (`~/bin/slug/bin/slug`).
-- Required clutches and platform dependencies: `slug-core`, `slug-arcade`, and
-  for tests `slug-os-process`; see `project.toml`. Add others with `slug add`.
+- Required clutches and platform dependencies: `slug-core`, `slug-arcade`,
+  `slug-io-fs` (high scores), and for tests `slug-os-process`; see
+  `project.toml`. Add others with `slug add`.
 - Source modules and their responsibilities: keep simulation, rendering,
   input and sound in separate modules under `src/`; record them here.
   - `sim`: state and the pure `step`; never imports `slug.arcade`.
   - `space`: the wrapping field. `powers`: power-up timers and what they do.
-    `ufo`: how each craft flies and shoots. All pure.
-  - `input`: keys to `sim.Input`.
-  - `render`: draws a state. `art`: textures made by code, loaded once.
+    `ufo`: how each craft and boss flies and shoots. `score`: points, combos
+    and lives. All pure.
+  - `flow`: which screen is up (title, attract, play, pause, game over, name
+    entry) above `sim`; pure. `pilot` flies the attract mode. `scores`: the
+    high-score table and its file. `music`: which notes sound on a step.
+  - `input`: keys to `sim.Input` and `flow.Keys`.
+  - `screens`: the words over each screen. `render`: draws a state. `art`: textures made by code, loaded once.
   - `effects`: particles, flashes, shake and star drift; a pure step after
     `sim`'s, with its own random numbers. `render` draws in passes by blend
     mode, which matters for speed (see `docs/papercuts.md`).
@@ -35,10 +40,14 @@ failures before changing the environment.
   child process with the headless variables set (macOS and Linux only, as it
   reads `/dev/stdout`).
 - Timing: `slug bench/step.slug` (headless) and `slug bench/draw.slug` (opens a
-  window for a few seconds).
+  window for a few seconds). `slug bench/soak.slug` flies long games headless;
+  `slug bench/shots.slug --shardfield.shots=DIR` writes a picture of each
+  screen.
 - Required configuration and sample values: none. `--shardfield.wave=N` starts
   at a later wave, and `--shardfield.power=a,b` keeps power-ups on, for trying
-  things.
+  things; such games are not ranked. `--shardfield.scores=PATH` keeps the
+  table elsewhere (default `scores.json`), or `none` for no table; headless
+  runs must use `none`.
 - Language and tooling problems go in `docs/papercuts.md`.
 
 ## Working rules

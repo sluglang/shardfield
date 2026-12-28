@@ -8,6 +8,7 @@ val render = import("render")
 val effects = import("effects")
 val sim = import("sim")
 val crowd = import("crowd")
+val sound = import("sound")
 
 val frames = 120
 val repeats = 5
@@ -18,6 +19,9 @@ val main = fn() {
     val loading = time.monotonicMs()
     val assets = art.load()
     println("load art: ${time.monotonicMs() - loading} ms")
+    val sounding = time.monotonicMs()
+    sound.load()
+    println("load sounds: ${time.monotonicMs() - sounding} ms")
     val state = crowd.state()
     val show = crowd.show()
     val run = fn(left:num, spent:num):num {

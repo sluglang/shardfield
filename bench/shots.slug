@@ -1,0 +1,41 @@
+// Writes a picture of each screen into the folder `--shardfield.shots` names:
+// `slug bench/shots.slug` (opens a window briefly).
+val arcade = import("slug.arcade")
+val {each, range, reduce} = import("slug.std")
+val art = import("art")
+val flow = import("flow")
+val screens = import("screens")
+val sim = import("sim")
+val pilot = import("pilot")
+
+val run = fn(it:flow.Flow, keys:flow.Keys, count:num):flow.Flow {
+    range(count) /> reduce(it, fn(now, i) { flow.step(now, keys) ?? now })
+}
+
+val flown = fn(wave:num, count:num):flow.Flow {
+    val start = flow.step(flow.start(5, [], wave), flow.noKeys + {confirm: true}) ?? flow.start(5, [])
+    range(count) /> reduce(start, fn(now, i) {
+        flow.step(now, flow.noKeys + {play: pilot.steer(now.game)}) ?? now
+    })
+}
+
+val main = fn() {
+    val folder = cfg("shardfield.shots", ".")
+    arcade.open("Shardfield shots", sim.width, sim.height, {colour: true, scale: 2})
+    defer arcade.close()
+    val assets = art.load()
+    val table = [{name: "ACE", score: 41200, wave: 9}, {name: "BEE", score: 8300, wave: 4}]
+    val over = flown(1, 300)
+    val shots = [
+        ["title", run(flow.start(5, table), flow.noKeys, 100)],
+        ["bastion", flown(5, 260)],
+        ["stalker", flown(10, 330)],
+        ["over", over + {mode: "over"}],
+        ["entry", over + {mode: "entry", name: [4, 21, 0], cursor: 2}],
+    ]
+    each(shots, fn(shot) {
+        screens.draw(assets, shot[1])
+        arcade.frame()
+        arcade.screenshot("$folder/${shot[0]}.png", 1)
+    })
+}
