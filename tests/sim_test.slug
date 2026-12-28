@@ -78,6 +78,13 @@ export val collidesAcrossAnEdge = fn() {
 }
 
 @test
+export val touchesTheShortWayRound = fn() {
+    test.assertTrue(sim.touching(100, 2, 100, sim.height - 2, 5))
+    test.assertTrue(sim.touching(2, 2, sim.width - 2, sim.height - 2, 6))
+    test.assertFalse(sim.touching(100, 2, 100, sim.height - 4, 5))
+}
+
+@test
 export val fireWaitsForTheCooldown = fn() {
     val firing = sim.idle + {fire: true}
     val once = steps(world([bystander]), firing, sim.fireDelay)

@@ -77,3 +77,42 @@ See BRIEF.md for what to record.
 - Making the eight sounds sample by sample in `load`: 31 ms.
 - Worked well: `SLUG_ARCADE_SOUNDS=/dev/stderr` let one headless run give a
   test both the drawing calls and the sounds.
+
+## 2026-12-28: tuning `step` with `slug profile` (Slug 0.12.0)
+
+Heavy scene (300 rocks, 40 shots), `slug bench/step.slug`:
+
+| Change | ms a step |
+|---|---|
+| start | 4.4 |
+| distance by compare and subtract instead of two `%` an axis; reject on `dy` | 3.0 |
+| own index loop instead of `slug.std.find` (which matches `[h, ...t]`) | 2.6 |
+| radius by comparison instead of a map lookup | 2.4 |
+
+With `SLUG_NATIVE=off` the tuned step takes 4.4 ms.
+
+Worked well:
+- No setup: `slug profile program.slug` worked first time, and its summary alone
+  showed where to look. Own time by function and line was accurate enough that
+  the first change paid off.
+- `go tool pprof` reads the file; the `state` tag split is useful.
+
+Would help:
+- `arcade.frameRaw` waiting for the next frame counts as busy `host` time (63%
+  of a windowed profile), which shrinks every other share. Counting it as idle
+  would fix that.
+- Closures show as `sim.<fn #21>`; the enclosing function's name, such as
+  `sim.strike.<fn>`, would save looking up the line.
+- `slug.std.each` showed as `[interpreted]` with no reason printed, though the
+  documentation says reasons are listed.
+- "13234 left early" and "calls to functions without native code" do not say
+  whether to do anything about them.
+- The documentation is only linked, on GitHub; `.slug/docs/` has one table row.
+
+## 2026-12-28: piping output into `head` raises an error
+
+- Tried: `slug bench/step.slug | head -1`.
+- Happened: ``native `slug.builtin.println`: cannot write standard output:
+  Broken pipe (os error 32)``, code `native`, with a source excerpt.
+- Instead: read the whole output.
+- Would help: ending quietly on a closed pipe, as command line tools do.

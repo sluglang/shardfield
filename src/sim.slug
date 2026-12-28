@@ -22,9 +22,6 @@ export val shotLife = 55
 export val fireDelay = 10
 export val safeTime = 120
 
-/** Rock radius by size: 1 small, 2 medium, 3 large. */
-export val radii = {[1]: 9, [2]: 16, [3]: 28}
-
 /** What tells one kind of rock from another. */
 export type Kind = {| speed: num, hits: num, children: num, shrink: num |}
 
@@ -77,8 +74,9 @@ export val kindOf = fn(name:str):Kind {
     kinds[name] ?? missing("rock kind " + name)
 }
 
+/** Rock radius by size: 1 small, 2 medium, 3 large. */
 export val radiusOf = fn(size:num):num {
-    radii[size] ?? missing("rock size")
+    if (size == 1) { 9 } else if (size == 2) { 16 } else if (size == 3) { 28 } else { missing("rock size") }
 }
 
 /** `value` brought into [0, `limit`). `%` alone keeps a negative sign. */
@@ -86,15 +84,24 @@ export val wrap = fn(value:num, limit:num):num {
     ((value % limit) + limit) % limit
 }
 
-/** The shortest way from `b` to `a` on an axis that wraps at `limit`. */
-export val gap = fn(a:num, b:num, limit:num):num {
-    wrap(a - b + limit / 2, limit) - limit / 2
+/**
+ * The shortest distance between two places on an axis that wraps at `limit`,
+ * both already within it.
+ */
+export val apart = fn(a:num, b:num, limit:num):num {
+    val straight = if (a > b) { a - b } else { b - a }
+    if (straight * 2 > limit) { limit - straight } else { straight }
 }
 
 export val touching = fn(ax:num, ay:num, bx:num, by:num, reach:num):bool {
-    val dx = gap(ax, bx, width)
-    val dy = gap(ay, by, height)
-    dx * dx + dy * dy < reach * reach
+    // Most pairs are far apart up or down, the shorter axis: settle those first.
+    val dy = apart(ay, by, height)
+    if (dy >= reach) {
+        false
+    } else {
+        val dx = apart(ax, bx, width)
+        dx * dx + dy * dy < reach * reach
+    }
 }
 
 val newShip = fn(safe:num):Ship {
@@ -216,11 +223,23 @@ val pieces = fn(rng:random.Generator, rock:Rock, nextId:num):list<Rock> {
     }
 }
 
+// An index, where `slug.std.find` takes the list apart, which costs more.
+val firstHit = fn(rocks:list<Rock>, shot:Shot, i:num):Rock|nil {
+    if (i == len(rocks)) {
+        nil
+    } else {
+        val rock = rocks[i]
+        if (touching(shot.x, shot.y, rock.x, rock.y, radiusOf(rock.size) + shotRadius)) {
+            rock
+        } else {
+            recur(rocks, shot, i + 1)
+        }
+    }
+}
+
 /** One shot strikes one rock at most, and is used up by it. */
 val strike = fn(rng:random.Generator, hits:Hits, shot:Shot):Hits {
-    val struck = find(hits.rocks, fn(rock) {
-        touching(shot.x, shot.y, rock.x, rock.y, radiusOf(rock.size) + shotRadius)
-    })
+    val struck = firstHit(hits.rocks, shot, 0)
     match struck {
         nil => hits + {shots: hits.shots :+ shot}
         rock:Rock => if (rock.hp > 1) {
