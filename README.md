@@ -17,7 +17,7 @@ through), boost (faster thrust and turning), dynamo (the shield lasts longer and
 recharges faster), lightning (a short beam in place of shots), bounce (shots
 ricochet, lightning leaps on), dozer (a front blade that destroys what it
 touches), homing (shots curve toward what is ahead, lightning leans to it), double (shots and lightning hit twice as hard), nova (a blast all round, once,
-that also clears enemy fire), stasis (everything but you at half speed), drone
+that also clears enemy fire), stasis (rocks, craft and their fire at half speed), drone
 (a companion that fires at whatever is nearest), magnet (pickups come to you),
 rear (a gun behind too) and mines (laid behind you).
 A crash loses them.

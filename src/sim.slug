@@ -582,12 +582,14 @@ val nova = fn(rng:random.Generator, both:Both, ship:Ship):Both {
     after + {hits: after.hits + {born: both.hits.born}}
 }
 
-type Field = {| both: Both, mines: list<Mine> |}
+/** `near` is what can set one off, listed again only after a blast. */
+type Field = {| both: Both, mines: list<Mine>, near: list<Mark> |}
 
 /** Each armed mine with something near goes off, and is gone. */
 val detonate = fn(rng:random.Generator, both:Both, mines:list<Mine>):Field {
-    mines /> reduce({both: both, mines: []}, fn(so:Field, it:Mine):Field {
-        val tripped = it.age >= mineArm && any(marks(so.both), fn(mark) {
+    val listed = if (len(mines) == 0) { [] } else { marks(both) }
+    mines /> reduce({both: both, mines: [], near: listed}, fn(so:Field, it:Mine):Field {
+        val tripped = it.age >= mineArm && any(so.near, fn(mark) {
             touching(it.x, it.y, mark.x, mark.y, mineTrigger + mark.along)
         })
         if (tripped) {
@@ -596,7 +598,8 @@ val detonate = fn(rng:random.Generator, both:Both, mines:list<Mine>):Field {
                 kind: "blast", x: it.x, y: it.y, vx: 0, vy: 0, angle: 0, size: 0, id: 0, what: "",
             }
             val lit = so.both + {sky: sky + {events: sky.events :+ event}}
-            so + {both: blast(rng, lit, it.x, it.y, mineRange, mineForce)}
+            val after = blast(rng, lit, it.x, it.y, mineRange, mineForce)
+            so + {both: after, near: marks(after)}
         } else {
             so + {mines: so.mines :+ it}
         }

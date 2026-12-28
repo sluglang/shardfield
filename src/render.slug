@@ -262,7 +262,9 @@ val world = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
     // Stasis tints the field, steadily, fading only at its end.
     if (state.powers.stasis > 0) {
         val alpha = int(math.min(28, state.powers.stasis))
-        arcade.rect(0, 0, sim.width, sim.height, 0x3a86ff, {alpha: alpha})
+        // Past the edges, which show while the screen shakes.
+        val past = effects.maxShake
+        arcade.rect(0 - past, 0 - past, sim.width + 2 * past, sim.height + 2 * past, 0x3a86ff, {alpha: alpha})
     }
     emberLight(assets, state.rocks)
     rocks(assets, state.rocks)
