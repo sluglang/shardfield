@@ -217,7 +217,7 @@ export val everyEventHasASound = fn() {
     val kinds = [
         "fire", "crack", "break", "crash", "wave", "shield", "bump", "block", "vanish",
         "arrive", "denied", "drop", "powerup", "ufo", "bolt", "hit", "boom", "zap", "ricochet",
-        "boss", "extra", "over",
+        "boss", "extra", "over", "wreck",
     ]
     val events = kinds /> map(fn(kind:str):sim.Event {
         {kind: kind, x: 0, y: 0, vx: 0, vy: 0, angle: 0, size: 2, id: 0, what: ""}

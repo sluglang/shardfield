@@ -154,6 +154,7 @@ export val cues = fn(game:sim.State):list<Cue> {
             "break" => {name: "break${event.size}", volume: 0.7, pitch: pitch}
             "crack" => {name: "crack", volume: 0.6, pitch: pitch}
             "wave" => {name: "wave", volume: 0.6, pitch: 1}
+            "wreck" => {name: "boom", volume: 0.8, pitch: 1}
             "boss" => {name: "alarm", volume: 0.7, pitch: 1}
             _ => {name: event.kind, volume: 0.8, pitch: 1}
         }

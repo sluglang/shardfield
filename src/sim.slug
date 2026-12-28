@@ -802,10 +802,26 @@ export val step = fn(state:State, asking:Input):State {
             val bumped = rammed + {events: rammed.events :+ shipEvent("bump", ship)}
             match find(bumped.ufos, fn(it) { it.id == body.craft }) {
                 nil => bumped
-                it:ufo.Ufo => hurt(rng, bumped, it)
+                // A hunter is dealt with below.
+                it:ufo.Ufo => if (it.kind == "hunter") { bumped } else { hurt(rng, bumped, it) }
             }
         }
     }
+    // A hunter that rams the ship blows up. Against a shield it counts as shot
+    // down; taking the ship with it, it scores and leaves nothing.
+    val blown:Sky = solid /> reduce(struck, fn(so:Sky, body:Body):Sky {
+        match find(so.ufos, fn(it) { it.id == body.craft && it.kind == "hunter" }) {
+            nil => so
+            it:ufo.Ufo => if (ship.shielded) {
+                hurt(rng, so, it + {hp: 1})
+            } else {
+                so + {
+                    ufos: so.ufos /> filter(fn(other) { other.id != it.id }),
+                    events: so.events :+ craftEvent("wreck", it),
+                }
+            }
+        }
+    })
     val rocks = match touched {
         nil => broken.rocks
         body:Body => broken.rocks /> map(fn(it:Rock):Rock {
@@ -814,13 +830,13 @@ export val step = fn(state:State, asking:Input):State {
     } + broken.born
 
     // Picking up.
-    val taken = struck.pickups /> filter(fn(it) {
+    val taken = blown.pickups /> filter(fn(it) {
         !crash && !gone && touching(ship.x, ship.y, it.x, it.y, shipRadius + pickupRadius)
     })
     val pickups = if (len(taken) == 0) {
-        struck.pickups
+        blown.pickups
     } else {
-        struck.pickups /> filter(fn(it) { !contains(taken, it) })
+        blown.pickups /> filter(fn(it) { !contains(taken, it) })
     }
     val held = if (crash) {
         powers.none
@@ -831,19 +847,19 @@ export val step = fn(state:State, asking:Input):State {
 
     // A wave ends when the rocks are gone, and the boss if it has one; other
     // craft stay on into the next. Then comes a breather.
-    val bossAbout = any(struck.ufos, fn(it) { ufo.traitsOf(it.kind).boss })
+    val bossAbout = any(blown.ufos, fn(it) { ufo.traitsOf(it.kind).boss })
     val cleared = state.lull == 0 && len(rocks) == 0 && !bossAbout && !gone
     val lull = if (cleared) { lullTime } else if (state.lull > 0 && !gone) { state.lull - 1 } else { state.lull }
     val begins = state.lull == 1 && !gone
     val wave = if (begins) { state.wave + 1 } else { state.wave }
-    val fresh = if (begins) { field(rng, struck.nextId, wave, after) } else { [] }
-    val boss = if (begins) { bossFor(rng, struck.nextId + len(fresh), wave, after) } else { [] }
-    val afterField = struck.nextId + len(fresh) + len(boss)
+    val fresh = if (begins) { field(rng, blown.nextId, wave, after) } else { [] }
+    val boss = if (begins) { bossFor(rng, blown.nextId + len(fresh), wave, after) } else { [] }
+    val afterField = blown.nextId + len(fresh) + len(boss)
 
     // Another craft arrives when its time comes, on the far side of the ship,
     // but not while a boss has the field.
     val room = if (wave >= 8) { 3 } else if (wave >= 4) { 2 } else { 1 }
-    val waiting = !bossAbout && len(boss) == 0 && len(struck.ufos) < room
+    val waiting = !bossAbout && len(boss) == 0 && len(blown.ufos) < room
     val timer = if (waiting) { state.ufoTimer - 1 } else { state.ufoTimer }
     val due = waiting && timer <= 0
     val arrival = if (due) {
@@ -852,7 +868,7 @@ export val step = fn(state:State, asking:Input):State {
         []
     }
 
-    val happened = struck.events + collected +
+    val happened = blown.events + collected +
         // A crash is where the ship was, not where it comes back.
         (if (crash) { [shipEvent("crash", ship)] } else { [] }) +
         (if (cleared) { [shipEvent("cleared", after)] } else { [] }) +
@@ -882,7 +898,7 @@ export val step = fn(state:State, asking:Input):State {
         crashes: if (crash) { state.crashes + 1 } else { state.crashes },
         powers: held,
         pickups: pickups,
-        ufos: struck.ufos + boss + arrival,
+        ufos: blown.ufos + boss + arrival,
         bolts: if (crash) { [] } else { remaining },
         ufoTimer: if (due) { 600 + rng.below(300) } else { timer },
         score: total,
