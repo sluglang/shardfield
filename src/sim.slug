@@ -605,7 +605,8 @@ export val step = fn(state:State, asking:Input):State {
     val gone = over(state)
     val input = if (gone) { idle } else { asking }
     val rng = random.generator(state.rng)
-    val timed = powers.tick(state.powers)
+    // Nor any powers, even ones being kept on.
+    val timed = if (gone) { powers.none } else { powers.tick(state.powers) }
     val stats = powers.stats(timed)
 
     // The ship: steer, raise or lower the shield, then teleport if asked.

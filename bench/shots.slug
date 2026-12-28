@@ -30,8 +30,9 @@ val main = fn() {
         ["title", run(flow.start(5, table), flow.noKeys, 100)],
         ["bastion", flown(5, 260)],
         ["stalker", flown(10, 330)],
-        ["over", over + {mode: "over"}],
-        ["entry", over + {mode: "entry", name: [4, 21, 0], cursor: 2}],
+        ["over", over + {mode: "over", game: over.game + {lives: 0}}],
+        ["pause", over + {mode: "pause"}],
+        ["entry", over + {mode: "entry", name: [4, 21, 0], cursor: 2, game: over.game + {lives: 0}}],
     ]
     each(shots, fn(shot) {
         screens.draw(assets, shot[1])

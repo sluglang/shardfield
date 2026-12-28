@@ -145,3 +145,12 @@ export val theShipComesBackClearOfABoss = fn() {
     test.assertEqual(after.crashes, 1)
     test.assertFalse(sim.touching(after.ship.x, after.ship.y, 320, 180, 150))
 }
+
+@test
+export val noPowerWorksWithoutAShip = fn() {
+    val bolt = {x: 320, y: 165, vx: 0, vy: 0, life: 20}
+    val rock = still(1, "slate", 2, 320, 160)
+    val start = with(world() + {lives: 0, rocks: [rock], bolts: [bolt]}, ["dozer"])
+    val after = sim.step(start, sim.idle)
+    test.assertEqual([len(after.rocks), len(after.bolts)], [1, 1])
+}

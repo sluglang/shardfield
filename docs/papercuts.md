@@ -159,3 +159,11 @@ Would help:
 - Instead: music as short instrument samples played as notes from a pure
   sequencer, which also pauses with the game and shows in the headless log.
 - Would help: a `Mix` on `loop`.
+
+## 2026-12-28: the arcade docs give no signatures (slug-arcade 0.12.0)
+
+- Tried: looking up `loop`, `effect`, `textWidth` and `screenshot`.
+- Happened: `.slug/docs/slug-arcade/README.md` describes them in prose, without
+  parameters; `slug-io-fs`'s docs list every signature.
+- Instead: unzipped the clutch from `~/.slug/repo` and read `arcade.slug`.
+- Would help: a signature list in the arcade docs.

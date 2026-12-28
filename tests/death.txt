@@ -1,0 +1,13 @@
+# A whole game lost, and a name entered. Fire at first to score something, then
+# sit still until the three ships are gone (frame 1883), and confirm three
+# letters once the entry screen is up.
+0 -
+3 space
+600 -
+2300 space
+2301 -
+2330 space
+2331 -
+2360 space
+2361 -
+end 2450

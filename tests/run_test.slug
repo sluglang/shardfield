@@ -1,6 +1,8 @@
 // Runs the whole game headless, in a child process so that no window opens.
 val test = import("slug.test")
 val process = import("slug.os.process")
+val fs = import("slug.io.fs")
+val scores = import("scores")
 val {contains: containsText, fromBytes} = import("slug.string")
 val {Result} = import("slug.std")
 
@@ -41,4 +43,21 @@ export val aScriptedRunRepeats = fn() {
     test.assertTrue(containsText(first.sounds, "effect bolt"), "no craft fired")
     // Not `assertEqual`, whose failure would print both runs whole.
     test.assertTrue(first == scripted(), "two runs differed")
+}
+
+/** The only test of the app saving: scores, a name, and a file on disk. */
+@test
+export val aLostGameIsSaved = fn() {
+    val folder = fs.temporaryDirectory("shardfield-test-")
+    defer fs.removeAll(folder)
+    val path = fs.join([folder, "scores.json"])
+    val options = {env: {SLUG_ARCADE_HEADLESS: "tests/death.txt"}}
+    match process.run(["slug", "tests/headless_run.slug", "--shardfield.scores=$path"], options) {
+        {value}: Result.Ok => test.assertEqual(value.status, 0, fromBytes(value.stderr))
+        {error}: Result.Error => test.fail("the headless run did not finish: ${error}")
+    }
+    val saved = scores.load(path)
+    test.assertEqual(len(saved), 1, "no score was saved")
+    test.assertEqual([saved[0].name, saved[0].wave], ["AAA", 1])
+    test.assertTrue(saved[0].score > 0)
 }

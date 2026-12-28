@@ -2,7 +2,7 @@
 
 val arcade = import("slug.arcade")
 val math = import("slug.math")
-val {any, each, filter, must, range} = import("slug.std")
+val {any, each, filter, must, range, reduce} = import("slug.std")
 val {upper} = import("slug.string")
 val sim = import("sim")
 val art = import("art")
@@ -151,10 +151,17 @@ val bosses = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
     each(state.ufos, fn(it) {
         val traits = ufo.traitsOf(it.kind)
         if (traits.boss) {
-            val struck = any(show.flashes, fn(flash) { flash.id == it.id })
-            val colour = if (struck) { 0xffffff } else if (ufo.angry(it)) { 0xff9f1c } else { 0xff4d6d }
+            // A gentle brightening that fades, as hits come several a second.
+            val struck = show.flashes /> reduce(0, fn(most:num, flash) {
+                if (flash.id == it.id) {
+                    math.max(most, effects.left(flash.born, flash.life, show.tick))
+                } else {
+                    most
+                }
+            })
+            val colour = if (ufo.angry(it)) { 0xff9f1c } else { 0xff4d6d }
             wrapped(it.x, it.y, traits.radius * 2, fn(x, y) {
-                glow(assets, x, y, traits.radius * 1.8, colour, if (struck) { 200 } else { 90 })
+                glow(assets, x, y, traits.radius * 1.8, colour, 90 + 50 * struck)
             })
         }
     })
