@@ -1,0 +1,32 @@
+// Time of drawing one frame, in a window that closes itself:
+// `slug bench/draw.slug`. It leaves out the GPU's work inside `frame`.
+val arcade = import("slug.arcade")
+val time = import("slug.time")
+val {range, each} = import("slug.std")
+val art = import("art")
+val render = import("render")
+val sim = import("sim")
+val crowd = import("crowd")
+
+val frames = 120
+val repeats = 5
+
+val main = fn() {
+    arcade.open("Shardfield bench", sim.width, sim.height, {colour: true, scale: 2})
+    defer arcade.close()
+    val loading = time.monotonicMs()
+    val assets = art.load()
+    println("load art: ${time.monotonicMs() - loading} ms")
+    val state = crowd.state()
+    val run = fn(left:num, spent:num):num {
+        if (left == 0) {
+            spent
+        } else {
+            val began = time.monotonicMs()
+            each(range(repeats), fn(i) { render.draw(assets, state) })
+            val took = time.monotonicMs() - began
+            if (arcade.frame()) { recur(left - 1, spent + took) } else { spent }
+        }
+    }
+    println("draw: ${run(frames, 0) / (frames * repeats)} ms")
+}

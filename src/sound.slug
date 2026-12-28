@@ -1,0 +1,6 @@
+// Turns the simulation's events into sound. Silent until milestone 2 makes
+// the effects.
+
+export val play = fn(events:list<str>):nil {
+    nil
+}

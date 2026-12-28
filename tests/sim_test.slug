@@ -1,0 +1,169 @@
+val test = import("slug.test")
+val math = import("slug.math")
+val {filter, map, range, reduce} = import("slug.std")
+val sim = import("sim")
+
+val still = fn(id:num, kind:str, size:num, x:num, y:num):sim.Rock {
+    {
+        id: id, kind: kind, size: size, hp: sim.kindOf(kind).hits,
+        x: x, y: y, vx: 0, vy: 0, angle: 0, spin: 0,
+    }
+}
+
+// A rock far from the action, so that the field is never cleared.
+val bystander = still(99, "slate", 1, 40, 40)
+
+val world = fn(rocks:list<sim.Rock>):sim.State {
+    sim.newGame(1) + {rocks: rocks, nextId: 100}
+}
+
+val shot = fn(x:num, y:num):sim.Shot {
+    {x: x, y: y, vx: 0, vy: 0, life: 10}
+}
+
+val steps = fn(state:sim.State, input:sim.Input, count:num):sim.State {
+    range(count) /> reduce(state, fn(now, i) { sim.step(now, input) })
+}
+
+@test
+export val thrustKeepsMomentum = fn() {
+    val pushed = steps(world([bystander]), sim.idle + {thrust: true}, 10)
+    test.assertTrue(pushed.ship.vy < 0)
+    test.assertNear(pushed.ship.vx, 0, 0.001)
+    val coasting = steps(pushed, sim.idle, 5)
+    test.assertTrue(coasting.ship.y < pushed.ship.y)
+    test.assertTrue(math.abs(coasting.ship.vy) < math.abs(pushed.ship.vy))
+}
+
+@test
+export val speedIsLimited = fn() {
+    val fast = steps(world([bystander]), sim.idle + {thrust: true}, 200)
+    test.assertTrue(math.hypot(fast.ship.vx, fast.ship.vy) <= sim.maxSpeed + 0.001)
+}
+
+@test
+export val rotationTurnsBothWays = fn() {
+    val start = world([bystander])
+    val right = steps(start, sim.idle + {right: true}, 10)
+    val left = steps(start, sim.idle + {left: true}, 10)
+    test.assertNear(right.ship.angle - start.ship.angle, 10 * sim.turnRate, 0.001)
+    test.assertNear(start.ship.angle - left.ship.angle, 10 * sim.turnRate, 0.001)
+}
+
+val movedShip = fn(x:num, y:num, vx:num, vy:num):sim.Ship {
+    val start = world([bystander])
+    val ship = start.ship + {x: x, y: y, vx: vx, vy: vy}
+    val after = sim.step(start + {ship: ship}, sim.idle)
+    after.ship
+}
+
+@test
+export val wrapsOnAllFourEdges = fn() {
+    test.assertTrue(movedShip(1, 100, -3, 0).x > sim.width - 3)
+    test.assertTrue(movedShip(sim.width - 1, 100, 3, 0).x < 3)
+    test.assertTrue(movedShip(100, 1, 0, -3).y > sim.height - 3)
+    test.assertTrue(movedShip(100, sim.height - 1, 0, 3).y < 3)
+}
+
+@test
+export val collidesAcrossAnEdge = fn() {
+    val rock = still(1, "slate", 3, sim.width - 5, 100)
+    val state = world([rock, bystander]) + {shots: [shot(5, 100)]}
+    val after = sim.step(state, sim.idle)
+    test.assertEqual(after.events, ["break"])
+}
+
+@test
+export val fireWaitsForTheCooldown = fn() {
+    val firing = sim.idle + {fire: true}
+    val once = steps(world([bystander]), firing, sim.fireDelay)
+    test.assertEqual(len(once.shots), 1)
+    val twice = sim.step(once, firing)
+    test.assertEqual(len(twice.shots), 2)
+}
+
+@test
+export val shotsExpire = fn() {
+    val fired = sim.step(world([bystander]), sim.idle + {fire: true})
+    test.assertEqual(len(steps(fired, sim.idle, sim.shotLife - 1).shots), 1)
+    test.assertEqual(len(steps(fired, sim.idle, sim.shotLife).shots), 0)
+}
+
+/** The rocks left, apart from the bystander, after one shot hits `kind`. */
+val broken = fn(kind:str, size:num):list<sim.Rock> {
+    val state = world([still(1, kind, size, 200, 100), bystander])
+    val after = sim.step(state + {shots: [shot(200, 100)]}, sim.idle)
+    after.rocks /> filter(fn(rock) { rock.id != 99 })
+}
+
+@test
+export val slateSplitsInTwo = fn() {
+    test.assertEqual(broken("slate", 3) /> map(fn(rock) { rock.size }), [2, 2])
+    test.assertEqual(broken("slate", 1), [])
+}
+
+@test
+export val emberBurstsInThree = fn() {
+    test.assertEqual(broken("ember", 2) /> map(fn(rock) { rock.size }), [1, 1, 1])
+}
+
+@test
+export val ironTakesThreeHits = fn() {
+    val start = world([still(1, "iron", 3, 200, 100), bystander])
+    val hit = fn(state:sim.State):sim.State {
+        sim.step(state + {shots: [shot(200, 100)]}, sim.idle)
+    }
+    val once = hit(start)
+    test.assertEqual(once.events, ["crack"])
+    test.assertEqual(once.rocks[0].hp, 2)
+    val thrice = hit(hit(once))
+    test.assertEqual(thrice.events, ["break"])
+    test.assertEqual(len(thrice.rocks), 3)
+}
+
+@test
+export val oneShotBreaksOneRock = fn() {
+    val pair = [still(1, "slate", 1, 200, 100), still(2, "slate", 1, 202, 100)]
+    val state = world(pair + [bystander]) + {shots: [shot(201, 100)]}
+    val after = sim.step(state, sim.idle)
+    test.assertEqual(len(after.rocks), 2)
+    test.assertEqual(len(after.shots), 0)
+}
+
+@test
+export val crashingRespawnsSafely = fn() {
+    val start = world([bystander])
+    val on = still(1, "slate", 2, start.ship.x, start.ship.y)
+    val exposed = start + {ship: start.ship + {safe: 0, vx: 2}, rocks: [on, bystander]}
+    val after = sim.step(exposed, sim.idle)
+    test.assertEqual(after.crashes, 1)
+    test.assertEqual(after.ship.safe, sim.safeTime)
+    test.assertEqual(after.ship.vx, 0)
+    test.assertEqual(sim.step(after, sim.idle).crashes, 1)
+}
+
+@test
+export val aClearedFieldBringsMoreRocks = fn() {
+    val state = world([still(1, "slate", 1, 200, 100)]) + {shots: [shot(200, 100)]}
+    val after = sim.step(state, sim.idle)
+    test.assertEqual(after.wave, 2)
+    test.assertEqual(len(after.rocks), 5)
+}
+
+val script = fn(tick:num):sim.Input {
+    {
+        left: (tick % 90) < 20, right: (tick % 130) > 100,
+        thrust: (tick % 60) < 15, fire: (tick % 3) == 0,
+    }
+}
+
+val run = fn(seed:num):sim.State {
+    range(600) /> reduce(sim.newGame(seed), fn(state, tick) { sim.step(state, script(tick)) })
+}
+
+@test
+export val aSeedAndInputsRepeat = fn() {
+    val first = run(7)
+    test.assertEqual(first, run(7))
+    test.assertNotEqual(first.rocks, run(8).rocks)
+}

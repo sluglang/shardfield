@@ -1,0 +1,52 @@
+// Draws a state. It reads the state and never changes it.
+
+val arcade = import("slug.arcade")
+val math = import("slug.math")
+val {each, must} = import("slug.std")
+val sim = import("sim")
+val art = import("art")
+
+/** Calls `paint` at (`x`, `y`), and again across each edge it reaches over. */
+val wrapped = fn(x:num, y:num, reach:num, paint:fn(num, num):any|nil):nil {
+    val across = if (x < reach) { [0, sim.width] } else if (x > sim.width - reach) { [0, 0 - sim.width] } else { [0] }
+    val down = if (y < reach) { [0, sim.height] } else if (y > sim.height - reach) { [0, 0 - sim.height] } else { [0] }
+    each(across, fn(dx:num) {
+        each(down, fn(dy:num) { paint(x + dx, y + dy) })
+    })
+}
+
+val rock = fn(assets:art.Art, it:sim.Rock):nil {
+    val key = art.rockKey(it.kind, it.size)
+    val picture = must(assets.rocks[key], "no art for " + key)
+    val pose = {angle: math.degrees(it.angle)}
+    // A tough rock darkens as it cracks.
+    val hurt = it.hp < sim.kindOf(it.kind).hits
+    val look = if (hurt) { pose + {tint: if (it.hp == 1) { 0x777777 } else { 0xbbbbbb }} } else { pose }
+    wrapped(it.x, it.y, sim.radiusOf(it.size) * 1.2, fn(x, y) { arcade.draw(picture, x, y, look) })
+}
+
+val ship = fn(assets:art.Art, it:sim.Ship, tick:num):nil {
+    val angle = math.degrees(it.angle)
+    // Blinks while it cannot be hit.
+    if (it.safe == 0 || (tick % 8) < 5) {
+        wrapped(it.x, it.y, 20, fn(x, y) {
+            if (it.thrusting && (tick % 4) < 3) {
+                arcade.draw(
+                    assets.flame,
+                    x - math.cos(it.angle) * 11, y - math.sin(it.angle) * 11,
+                    {angle: angle, add: true},
+                )
+            }
+            arcade.draw(assets.ship, x, y, {angle: angle})
+        })
+    }
+}
+
+export val draw = fn(assets:art.Art, state:sim.State):nil {
+    arcade.clear(0x0b0d1a)
+    each(state.rocks, fn(it) { rock(assets, it) })
+    each(state.shots, fn(it) { arcade.draw(assets.shot, it.x, it.y, {add: true}) })
+    ship(assets, state.ship, state.tick)
+    arcade.text(8, 8, "WAVE ${state.wave}", 0x8899bb)
+    arcade.text(8, 22, "CRASHES ${state.crashes}", 0x8899bb)
+}

@@ -1,0 +1,10 @@
+# frame keys held from then on
+0 space
+20 space up
+60 space right
+90 up
+120 space left up
+180 space
+# The last frame is dumped as text, to check what was drawn.
+dump 239
+end 240

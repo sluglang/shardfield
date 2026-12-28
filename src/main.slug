@@ -1,5 +1,6 @@
-val greeting = import("greeting")
+val time = import("slug.time")
+val app = import("app")
 
 val main = fn() {
-    println(greeting.greet("Slug"))
+    app.play(time.nowMs() % 1000000)
 }

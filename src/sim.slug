@@ -1,0 +1,262 @@
+// The simulation: a pure function of the state and the input, 60 steps a
+// second. It draws nothing, reads no keys and plays no sounds. Positions are
+// pixels, velocities pixels a step, and angles radians, clockwise from east.
+
+val {filter, find, map, range, reduce} = import("slug.std")
+val math = import("slug.math")
+val random = import("slug.random")
+
+export val width = 640
+export val height = 360
+
+export val shipRadius = 8
+export val shotRadius = 2
+export val turnRate = 0.08
+export val thrustPower = 0.12
+export val drag = 0.992
+export val maxSpeed = 5
+// Shot and rock speeds together stay under the smallest rock's diameter, so a
+// shot cannot pass through one between two steps.
+export val shotSpeed = 7
+export val shotLife = 55
+export val fireDelay = 10
+export val safeTime = 120
+
+/** Rock radius by size: 1 small, 2 medium, 3 large. */
+export val radii = {[1]: 9, [2]: 16, [3]: 28}
+
+/** What tells one kind of rock from another. */
+export type Kind = {| speed: num, hits: num, children: num, shrink: num |}
+
+export val kinds:map<str, Kind> = {
+    // Ordinary: splits in two, one size down.
+    slate: {speed: 0.9, hits: 1, children: 2, shrink: 1},
+    // Fast and brittle: bursts into three.
+    ember: {speed: 1.5, hits: 1, children: 3, shrink: 1},
+    // Slow and tough: takes three hits.
+    iron: {speed: 0.6, hits: 3, children: 2, shrink: 1},
+}
+
+export type Ship = {|
+    x: num, y: num, vx: num, vy: num, angle: num,
+    cooldown: num, safe: num, thrusting: bool
+|}
+
+export type Shot = {| x: num, y: num, vx: num, vy: num, life: num |}
+
+export type Rock = {|
+    id: num, kind: str, size: num, hp: num,
+    x: num, y: num, vx: num, vy: num, angle: num, spin: num
+|}
+
+export type State = {|
+    tick: num, rng: num, nextId: num, wave: num, crashes: num,
+    ship: Ship, shots: list<Shot>, rocks: list<Rock>,
+    events: list<str>
+|}
+
+export type Input = {| left: bool, right: bool, thrust: bool, fire: bool |}
+
+export val idle:Input = {left: false, right: false, thrust: false, fire: false}
+
+val missing = fn(what:str):never {
+    throw Error(type = "shardfield.missing", msg = "no " + what)
+}
+
+export val kindOf = fn(name:str):Kind {
+    kinds[name] ?? missing("rock kind " + name)
+}
+
+export val radiusOf = fn(size:num):num {
+    radii[size] ?? missing("rock size")
+}
+
+/** `value` brought into [0, `limit`). `%` alone keeps a negative sign. */
+export val wrap = fn(value:num, limit:num):num {
+    ((value % limit) + limit) % limit
+}
+
+/** The shortest way from `b` to `a` on an axis that wraps at `limit`. */
+export val gap = fn(a:num, b:num, limit:num):num {
+    wrap(a - b + limit / 2, limit) - limit / 2
+}
+
+export val touching = fn(ax:num, ay:num, bx:num, by:num, reach:num):bool {
+    val dx = gap(ax, bx, width)
+    val dy = gap(ay, by, height)
+    dx * dx + dy * dy < reach * reach
+}
+
+val newShip = fn(safe:num):Ship {
+    {
+        x: width / 2, y: height / 2, vx: 0, vy: 0, angle: 0 - math.pi / 2,
+        cooldown: 0, safe: safe, thrusting: false,
+    }
+}
+
+val spread = fn(rng:random.Generator, low:num, high:num):num {
+    low + rng.float() * (high - low)
+}
+
+/** A rock at (`x`, `y`) heading somewhere chosen by `rng`. */
+val makeRock = fn(rng:random.Generator, id:num, kind:str, size:num, x:num, y:num):Rock {
+    val traits = kindOf(kind)
+    val heading = spread(rng, 0, 2 * math.pi)
+    // Smaller rocks are quicker.
+    val speed = traits.speed * spread(rng, 0.6, 1.0) * (1 + (3 - size) * 0.25)
+    {
+        id: id, kind: kind, size: size, hp: traits.hits,
+        x: x, y: y, vx: math.cos(heading) * speed, vy: math.sin(heading) * speed,
+        angle: spread(rng, 0, 2 * math.pi), spin: spread(rng, -0.03, 0.03),
+    }
+}
+
+/** A large rock away from the middle, where the ship starts or may be. */
+val fieldRock = fn(rng:random.Generator, id:num, wave:num, ship:Ship):Rock {
+    // The first wave is all slate; the other kinds join from the second.
+    val kind = if (wave == 1) { "slate" } else { rng.pick(["slate", "slate", "ember", "iron"]) }
+    val x = rng.float() * width
+    val y = rng.float() * height
+    if (touching(x, y, ship.x, ship.y, 140)) {
+        recur(rng, id, wave, ship)
+    } else {
+        makeRock(rng, id, kind, 3, x, y)
+    }
+}
+
+val field = fn(rng:random.Generator, nextId:num, wave:num, ship:Ship):list<Rock> {
+    range(3 + wave) /> map(fn(i) { fieldRock(rng, nextId + i, wave, ship) })
+}
+
+export val newGame = fn(seed:num):State {
+    val rng = random.generator(seed)
+    val ship = newShip(safeTime)
+    val rocks = field(rng, 1, 1, ship)
+    {
+        tick: 0, rng: rng.state(), nextId: 1 + len(rocks), wave: 1, crashes: 0,
+        ship: ship, shots: [], rocks: rocks, events: [],
+    }
+}
+
+val steer = fn(ship:Ship, input:Input):Ship {
+    val turn = (if (input.right) { turnRate } else { 0 }) - (if (input.left) { turnRate } else { 0 })
+    val angle = ship.angle + turn
+    val push = if (input.thrust) { thrustPower } else { 0 }
+    val vx = (ship.vx + math.cos(angle) * push) * drag
+    val vy = (ship.vy + math.sin(angle) * push) * drag
+    val speed = math.hypot(vx, vy)
+    val limit = if (speed > maxSpeed) { maxSpeed / speed } else { 1 }
+    ship + {
+        angle: angle, vx: vx * limit, vy: vy * limit,
+        x: wrap(ship.x + vx * limit, width), y: wrap(ship.y + vy * limit, height),
+        cooldown: math.max(ship.cooldown - 1, 0), safe: math.max(ship.safe - 1, 0),
+        thrusting: input.thrust,
+    }
+}
+
+val muzzle = fn(ship:Ship):Shot {
+    val dx = math.cos(ship.angle)
+    val dy = math.sin(ship.angle)
+    {
+        x: wrap(ship.x + dx * shipRadius, width), y: wrap(ship.y + dy * shipRadius, height),
+        vx: ship.vx + dx * shotSpeed, vy: ship.vy + dy * shotSpeed, life: shotLife,
+    }
+}
+
+val fly = fn(shot:Shot):Shot {
+    shot + {x: wrap(shot.x + shot.vx, width), y: wrap(shot.y + shot.vy, height), life: shot.life - 1}
+}
+
+val drift = fn(rock:Rock):Rock {
+    rock + {
+        x: wrap(rock.x + rock.vx, width), y: wrap(rock.y + rock.vy, height),
+        angle: rock.angle + rock.spin,
+    }
+}
+
+type Hits = {|
+    rocks: list<Rock>, born: list<Rock>, shots: list<Shot>,
+    nextId: num, events: list<str>
+|}
+
+/** The pieces a broken rock leaves, none for the smallest. */
+val pieces = fn(rng:random.Generator, rock:Rock, nextId:num):list<Rock> {
+    val traits = kindOf(rock.kind)
+    val size = rock.size - traits.shrink
+    if (size < 1) {
+        []
+    } else {
+        range(traits.children) /> map(fn(i) {
+            makeRock(rng, nextId + i, rock.kind, size, rock.x, rock.y)
+        })
+    }
+}
+
+/** One shot strikes one rock at most, and is used up by it. */
+val strike = fn(rng:random.Generator, hits:Hits, shot:Shot):Hits {
+    val struck = find(hits.rocks, fn(rock) {
+        touching(shot.x, shot.y, rock.x, rock.y, radiusOf(rock.size) + shotRadius)
+    })
+    match struck {
+        nil => hits + {shots: hits.shots :+ shot}
+        rock:Rock => if (rock.hp > 1) {
+            hits + {
+                rocks: hits.rocks /> map(fn(other:Rock):Rock {
+                    if (other.id == rock.id) { other + {hp: other.hp - 1} } else { other }
+                }),
+                events: hits.events :+ "crack",
+            }
+        } else {
+            val born = pieces(rng, rock, hits.nextId)
+            hits + {
+                rocks: hits.rocks /> filter(fn(other) { other.id != rock.id }),
+                born: hits.born + born,
+                nextId: hits.nextId + len(born),
+                events: hits.events :+ "break",
+            }
+        }
+    }
+}
+
+val crashed = fn(ship:Ship, rocks:list<Rock>):bool {
+    ship.safe == 0 && find(rocks, fn(rock) {
+        touching(ship.x, ship.y, rock.x, rock.y, radiusOf(rock.size) + shipRadius)
+    }) != nil
+}
+
+/** The state one step later. `events` lists what happened during this step. */
+export val step = fn(state:State, input:Input):State {
+    val rng = random.generator(state.rng)
+    val steered = steer(state.ship, input)
+    val firing = input.fire && steered.cooldown == 0
+    val ship = if (firing) { steered + {cooldown: fireDelay} } else { steered }
+
+    val flying = state.shots /> map(fly) /> filter(fn(shot) { shot.life > 0 })
+    val shots = if (firing) { flying :+ muzzle(ship) } else { flying }
+
+    val start:Hits = {
+        rocks: state.rocks /> map(drift), born: [], shots: [],
+        nextId: state.nextId, events: if (firing) { ["fire"] } else { [] },
+    }
+    val hits = shots /> reduce(start, fn(acc, shot) { strike(rng, acc, shot) })
+    val rocks = hits.rocks + hits.born
+
+    val crash = crashed(ship, rocks)
+    val after = if (crash) { newShip(safeTime) } else { ship }
+
+    val cleared = len(rocks) == 0
+    val wave = if (cleared) { state.wave + 1 } else { state.wave }
+    val next = if (cleared) { field(rng, hits.nextId, wave, after) } else { rocks }
+
+    state + {
+        tick: state.tick + 1,
+        ship: after,
+        shots: hits.shots,
+        rocks: next,
+        nextId: if (cleared) { hits.nextId + len(next) } else { hits.nextId },
+        wave: wave,
+        crashes: if (crash) { state.crashes + 1 } else { state.crashes },
+        rng: rng.state(),
+        events: if (crash) { hits.events :+ "crash" } else { hits.events },
+    }
+}

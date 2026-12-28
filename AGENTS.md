@@ -15,12 +15,22 @@ failures before changing the environment.
   language. Read `BRIEF.md` before doing anything.
 - Supported Slug revision and runner path: release 0.12.0, `slug` on `PATH`
   (`~/bin/slug/bin/slug`).
-- Required clutches and platform dependencies: `slug-core`, `slug-arcade`; see
-  `project.toml`. Add others with `slug add`.
+- Required clutches and platform dependencies: `slug-core`, `slug-arcade`, and
+  for tests `slug-os-process`; see `project.toml`. Add others with `slug add`.
 - Source modules and their responsibilities: keep simulation, rendering,
   input and sound in separate modules under `src/`; record them here.
+  - `sim`: state and the pure `step`; never imports `slug.arcade`.
+  - `input`: keys to `sim.Input`.
+  - `render`: draws a state. `art`: textures made by code, loaded once.
+  - `sound`: plays the events a step lists (silent until milestone 2).
+  - `app`: joins them to `arcade.run`; `main` picks the seed.
 - Run command: `slug .` (opens a window).
-- Test command: `slug tests/all.slug`. Tests run headless, never in a window.
+- Test command: `slug tests/all.slug`, from the project root. Tests run
+  headless, never in a window: `tests/run_test.slug` starts the whole game in a
+  child process with the headless variables set (macOS and Linux only, as it
+  reads `/dev/stdout`).
+- Timing: `slug bench/step.slug` (headless) and `slug bench/draw.slug` (opens a
+  window for a few seconds).
 - Required configuration and sample values: none.
 - Language and tooling problems go in `docs/papercuts.md`.
 

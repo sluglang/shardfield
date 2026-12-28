@@ -1,0 +1,116 @@
+// Original art made by code, loaded once.
+
+val arcade = import("slug.arcade")
+val bytes = import("slug.bytes")
+val math = import("slug.math")
+val {map, range, reduce} = import("slug.std")
+val sim = import("sim")
+
+export type Art = {|
+    ship: arcade.Texture, flame: arcade.Texture, shot: arcade.Texture,
+    rocks: map<str, arcade.Texture>
+|}
+
+val hex = "0123456789abcdef"
+
+val byte = fn(value:num):bytes {
+    val whole = int(math.max(0, math.min(255, value)))
+    bytes.fromHex(hex[(whole - whole % 16) / 16] + hex[whole % 16])
+}
+
+/** Base colour of each kind of rock, as red, green and blue. */
+val tones:map<str, list<num>> = {
+    slate: [124, 140, 168],
+    ember: [222, 112, 54],
+    iron: [150, 112, 184],
+}
+
+/**
+ * A lumpy rock, lit from the upper left. `phase` varies its outline, which
+ * stays within a few pixels of the circle that collides.
+ */
+val rockTexture = fn(radius:num, tone:list<num>, phase:num):arcade.Texture {
+    val half = int(radius * 1.15) + 1
+    val side = half * 2
+    val pixel = fn(column:num, row:num):bytes {
+        val x = column - half + 0.5
+        val y = row - half + 0.5
+        val turn = math.atan2(y, x)
+        val edge = radius * (1
+            + 0.09 * math.sin(3 * turn + phase)
+            + 0.06 * math.sin(5 * turn + 2 * phase)
+            + 0.03 * math.sin(9 * turn + phase))
+        val from = math.hypot(x, y)
+        if (from > edge) {
+            0x"00000000"
+        } else {
+            val light = 1 - 0.4 * (x + y) / radius
+            val grain = 1 + 0.12 * math.sin(x * 0.7 + phase) * math.sin(y * 0.9 - phase)
+            val shade = if (from > edge - 1.5) { 1.45 } else { light * grain * 0.72 }
+            byte(tone[0] * shade) + byte(tone[1] * shade) + byte(tone[2] * shade) + 0x"ff"
+        }
+    }
+    val rows = range(side) /> map(fn(row) {
+        range(side) /> reduce(0x"", fn(out:bytes, column) { out + pixel(column, row) })
+    })
+    arcade.pixels(side, side, rows /> reduce(0x"", fn(out:bytes, line) { out + line }))
+}
+
+/** The key of the texture for a kind and size of rock. */
+export val rockKey = fn(kind:str, size:num):str {
+    "$kind-$size"
+}
+
+val rockTextures = fn():map<str, arcade.Texture> {
+    val names = ["slate", "ember", "iron"]
+    val none:map<str, arcade.Texture> = {}
+    range(len(names)) /> reduce(none, fn(all, i) {
+        val name = names[i]
+        val tone = tones[name] ?? [128, 128, 128]
+        [1, 2, 3] /> reduce(all, fn(some:map<str, arcade.Texture>, size) {
+            some + {[rockKey(name, size)]: rockTexture(sim.radiusOf(size), tone, i * 2 + size)}
+        })
+    })
+}
+
+export val load = fn():Art {
+    {
+        // Points east, the simulation's angle 0.
+        ship: arcade.picture(
+            [
+                "..bb..............",
+                "..bbbb............",
+                "..bwwbbb..........",
+                "...bwwwwbbb.......",
+                "...bwwwwwwwbbb....",
+                "....bwwwwccwwwbb..",
+                "....bwwwccccwwwwbb",
+                "....bwwwwccwwwbb..",
+                "...bwwwwwwwbbb....",
+                "...bwwwwbbb.......",
+                "..bwwbbb..........",
+                "..bbbb............",
+                "..bb..............",
+            ],
+            {b: 0x3a86c8, w: 0xd8f0ff, c: 0x36f1cd},
+        ),
+        flame: arcade.picture(
+            [
+                "....rrooy",
+                "rrrooooyy",
+                "....rrooy",
+            ],
+            {r: 0xd1495b, o: 0xff9f1c, y: 0xffe66d},
+        ),
+        shot: arcade.picture(
+            [
+                ".yy.",
+                "ywwy",
+                "ywwy",
+                ".yy.",
+            ],
+            {y: 0xffe66d, w: 0xffffff},
+        ),
+        rocks: rockTextures(),
+    }
+}

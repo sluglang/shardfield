@@ -1,0 +1,7 @@
+// A whole run, from a fixed seed. Only for `all.slug`, which starts it headless:
+// run by hand it opens a window.
+val app = import("app")
+
+val main = fn() {
+    app.play(7)
+}

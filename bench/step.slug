@@ -1,0 +1,14 @@
+// Time of one simulation step: `slug bench/step.slug`.
+val time = import("slug.time")
+val {range, reduce} = import("slug.std")
+val sim = import("sim")
+val crowd = import("crowd")
+
+val main = fn() {
+    val state = crowd.state()
+    val count = 300
+    val began = time.monotonicMs()
+    val last = range(count) /> reduce(state, fn(previous, i) { sim.step(state, sim.idle) })
+    val took = (time.monotonicMs() - began) / count
+    println("step: $took ms, ${len(last.rocks)} rocks, ${len(last.shots)} shots")
+}

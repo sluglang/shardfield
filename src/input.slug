@@ -1,0 +1,13 @@
+// Keys to the simulation's input.
+
+val arcade = import("slug.arcade")
+val sim = import("sim")
+
+export val read = fn():sim.Input {
+    {
+        left: arcade.down("left") || arcade.down("a"),
+        right: arcade.down("right") || arcade.down("d"),
+        thrust: arcade.down("up") || arcade.down("w"),
+        fire: arcade.down("space"),
+    }
+}

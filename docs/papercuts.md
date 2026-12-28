@@ -28,3 +28,27 @@ See BRIEF.md for what to record.
 - Instead: read `.slug/docs/slug-arcade/README.md`.
 - Would help: regenerating the clutch index after a clutch release.
 - Resolved: Slug 0.12.0: `slug init --sync` brought the index up to date.
+
+## 2026-12-28: `??` cannot be followed by `throw` (Slug 0.12.0)
+
+- Tried: `kinds[name] ?? throw Error(...)`.
+- Happened: `expected expression` at the `throw`. In a module imported by a
+  test, it first showed as ``sim.Rock` cannot be resolved: module `sim` ... has
+  no types here, because it does not compile`, with the real cause at the end.
+- Instead: `slug.std`'s `must`, or a function returning `never`.
+- Would help: a message saying `throw` is not an expression.
+
+## 2026-12-28: frame time at milestone 1 (Apple silicon, Slug 0.12.0)
+
+- 300 rocks and 40 shots, every shot tested against every rock: `step` 4.4 ms
+  (`slug bench/step.slug`), draw calls 1.2 ms (`slug bench/draw.slug`), so
+  5.6 ms of the 8 ms budget, before particles. GPU time in `frame` not counted.
+- Making nine rock textures pixel by pixel in `load`: 31 ms.
+- Would help: a clock finer than a whole millisecond for timing.
+
+## 2026-12-28: worked well
+
+- `slug.os.process` `env` lets `tests/all.slug` run the game headless in a
+  child, so no test opens a window.
+- Wrong argument order to `arcade.text` and a missing `fromBytes` import were
+  each reported at compile time with the line, and the fix named for the import.

@@ -1,0 +1,21 @@
+// A crowded state for timing: 300 rocks and 40 shots. The shots are kept clear
+// of the rocks, so each one is tested against all of them, the worst case.
+val {map, range} = import("slug.std")
+val sim = import("sim")
+
+val rock = fn(i:num):sim.Rock {
+    val kind = ["slate", "ember", "iron"][i % 3]
+    {
+        id: i + 1, kind: kind, size: 1 + i % 3, hp: sim.kindOf(kind).hits,
+        x: (i * 37) % sim.width, y: 40 + (i * 13) % 200, vx: 0.4, vy: 0, angle: i, spin: 0.01,
+    }
+}
+
+export val state = fn():sim.State {
+    val start = sim.newGame(1)
+    start + {
+        nextId: 1000,
+        rocks: range(300) /> map(fn(i) { rock(i) }),
+        shots: range(40) /> map(fn(i) { {x: i * 16, y: 320, vx: 7, vy: 0, life: 50} }),
+    }
+}
