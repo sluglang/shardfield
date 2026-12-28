@@ -41,13 +41,13 @@ val stars = fn(show:effects.Effects):nil {
 // drawn in passes: each kind of blending all together.
 
 val reachOf = fn(it:sim.Rock):num {
-    sim.radiusOf(it.size) * 1.6
+    sim.radiusOf(it.size) * 2.2
 }
 
 val emberLight = fn(assets:art.Art, rocks:list<sim.Rock>):nil {
     each(rocks, fn(it) {
         if (it.kind == "ember") {
-            wrapped(it.x, it.y, reachOf(it), fn(x, y) { glow(assets, x, y, reachOf(it), 0xff6a2a, 70) })
+            wrapped(it.x, it.y, reachOf(it), fn(x, y) { glow(assets, x, y, reachOf(it), 0xff6a2a, 180) })
         }
     })
 }

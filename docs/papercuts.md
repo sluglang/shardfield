@@ -74,6 +74,6 @@ See BRIEF.md for what to record.
 ## 2026-12-28: milestone 2 timing (Apple silicon, Slug 0.12.0)
 
 - Heavy scene: `step` 4.3 ms, effects step 0.05 ms, draw calls 2.5 ms.
-- Making the nine sounds sample by sample in `load`: 31 ms.
+- Making the eight sounds sample by sample in `load`: 31 ms.
 - Worked well: `SLUG_ARCADE_SOUNDS=/dev/stderr` let one headless run give a
   test both the drawing calls and the sounds.

@@ -57,6 +57,16 @@ export val effectsRepeat = fn() {
     test.assertTrue(after(crash) == after(crash))
 }
 
+/** Hiss jumps about: neighbours are often far apart, unlike a tone's. */
+@test
+export val noiseIsNotATone = fn() {
+    val jumps = range(1000) /> filter(fn(i) {
+        val step = sound.noise(i + 1, 1) - sound.noise(i, 1)
+        step > 0.5 || step < -0.5
+    })
+    test.assertTrue(len(jumps) > 400, "only ${len(jumps)} jumps in 1000")
+}
+
 @test
 export val eventsHaveTheirSounds = fn() {
     val names = fn(game:sim.State):list<str> {

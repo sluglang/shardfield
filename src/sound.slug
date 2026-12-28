@@ -3,6 +3,7 @@
 val arcade = import("slug.arcade")
 val bytes = import("slug.bytes")
 val math = import("slug.math")
+val random = import("slug.random")
 val {each, map, range, reduce} = import("slug.std")
 val sim = import("sim")
 
@@ -11,10 +12,15 @@ val hex = "0123456789abcdef"
 
 val single = range(256) /> map(fn(n) { bytes.fromHex(hex[(n - n % 16) / 16] + hex[n % 16]) })
 
+// Longer than the longest sound, so that no hiss repeats within one.
+val hiss = fn():list<num> {
+    val rng = random.generator(1)
+    range(10000) /> map(fn(i) { rng.float() * 2 - 1 })
+}()
+
 /** A repeatable hiss between -1 and 1, changing every `hold` samples. */
-val noise = fn(i:num, hold:num):num {
-    val at = int(i / hold)
-    math.sin(at * 12.9898 + at * at * 0.0137)
+export val noise = fn(i:num, hold:num):num {
+    hiss[int(i / hold) % len(hiss)]
 }
 
 /** The phase, at `t` seconds, of a tone sliding from `from` Hz to `to` over `length`. */
