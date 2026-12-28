@@ -2,12 +2,13 @@
 // second. It draws nothing, reads no keys and plays no sounds. Positions are
 // pixels, velocities pixels a step, and angles radians, clockwise from east.
 
-val {contains, filter, find, map, range, reduce, sort} = import("slug.std")
+val {any, contains, filter, find, map, range, reduce, sort} = import("slug.std")
 val math = import("slug.math")
 val random = import("slug.random")
 val space = import("space")
 val powers = import("powers")
 val ufo = import("ufo")
+val score = import("score")
 
 export val width = space.width
 export val height = space.height
@@ -42,6 +43,11 @@ export val dozerArc = 1.2
 export val shotSpeed = 7
 export val shotLife = 55
 export val safeTime = 120
+// The breather between a cleared field and the next.
+export val lullTime = 150
+// Every wave of this many has a boss.
+export val bossEvery = 5
+export val maxRocks = 9
 
 /** What tells one kind of rock from another. */
 export type Kind = {| speed: num, hits: num, children: num, shrink: num |}
@@ -91,6 +97,7 @@ export type State = {|
     ship: Ship, shots: list<Shot>, rocks: list<Rock>,
     powers: powers.Powers, pickups: list<Pickup>,
     ufos: list<ufo.Ufo>, bolts: list<ufo.Bolt>, ufoTimer: num,
+    score: num, lives: num, chain: num, chainTime: num, lull: num,
     events: list<Event>
 |}
 
@@ -154,8 +161,29 @@ val fieldRock = fn(rng:random.Generator, id:num, wave:num, ship:Ship):Rock {
     }
 }
 
+export val bossWave = fn(wave:num):bool { wave % bossEvery == 0 }
+
+/** The rocks of a new wave: more, then quicker ones. A boss brings only two. */
 val field = fn(rng:random.Generator, nextId:num, wave:num, ship:Ship):list<Rock> {
-    range(3 + wave) /> map(fn(i) { fieldRock(rng, nextId + i, wave, ship) })
+    val count = if (bossWave(wave)) { 2 } else { math.min(3 + wave, maxRocks) }
+    val pace = 1 + math.min(0.4, 0.03 * (wave - 1))
+    range(count) /> map(fn(i) {
+        val it = fieldRock(rng, nextId + i, wave, ship)
+        it + {vx: it.vx * pace, vy: it.vy * pace}
+    })
+}
+
+/** The boss of a wave that has one, across the field from the ship. */
+val bossFor = fn(rng:random.Generator, id:num, wave:num, ship:Ship):list<ufo.Ufo> {
+    if (bossWave(wave)) {
+        val times = int(wave / bossEvery)
+        // They take turns, and each pair is tougher than the last.
+        val kind = if (times % 2 == 1) { "bastion" } else { "stalker" }
+        val toughness = 1 + 0.5 * int((times - 1) / 2)
+        [ufo.arrive(rng, id, kind, wrap(ship.x + width / 2, width), wrap(ship.y + height / 2, height), toughness)]
+    } else {
+        []
+    }
 }
 
 /** A game from `seed`, at wave 1 unless told to start later, for trying things. */
@@ -163,13 +191,18 @@ export val newGame = fn(seed:num, wave:num = 1):State {
     val rng = random.generator(seed)
     val ship = newShip(safeTime)
     val rocks = field(rng, 1, wave, ship)
+    val boss = bossFor(rng, 1 + len(rocks), wave, ship)
     {
-        tick: 0, rng: rng.state(), nextId: 1 + len(rocks), wave: wave, crashes: 0,
+        tick: 0, rng: rng.state(), nextId: 1 + len(rocks) + len(boss), wave: wave, crashes: 0,
         ship: ship, shots: [], rocks: rocks, powers: powers.none, pickups: [],
-        ufos: [], bolts: [], ufoTimer: if (wave == 1) { 600 } else { 120 },
+        ufos: boss, bolts: [], ufoTimer: if (wave == 1) { 600 } else { 120 },
+        score: 0, lives: score.startingLives, chain: 0, chainTime: 0, lull: 0,
         events: [],
     }
 }
+
+/** The game with the ship gone, the field drifting on by itself. */
+export val over = fn(state:State):bool { state.lives == 0 }
 
 val steer = fn(ship:Ship, input:Input, stats:powers.Stats):Ship {
     val turn = (if (input.right) { stats.turn } else { 0 }) - (if (input.left) { stats.turn } else { 0 })
@@ -497,10 +530,15 @@ export val dozed = fn(ship:Ship, x:num, y:num, radius:num):bool {
     }
 }
 
-/** The dozer destroys outright whatever is against it: no pieces left. */
+/**
+ * The dozer destroys outright whatever is against it: no pieces left. A boss is
+ * too big for that: see `step`.
+ */
 val doze = fn(rng:random.Generator, both:Both, ship:Ship):Both {
     val rocks = both.hits.rocks /> filter(fn(it) { dozed(ship, it.x, it.y, radiusOf(it.size)) })
-    val craft = both.sky.ufos /> filter(fn(it) { dozed(ship, it.x, it.y, ufo.traitsOf(it.kind).radius) })
+    val craft = both.sky.ufos /> filter(fn(it) {
+        !ufo.traitsOf(it.kind).boss && dozed(ship, it.x, it.y, ufo.traitsOf(it.kind).radius)
+    })
     val gone = rocks /> map(fn(it) { it.id })
     val cleared = both + {
         hits: both.hits + {rocks: both.hits.rocks /> filter(fn(it) { !contains(gone, it.id) })},
@@ -515,23 +553,26 @@ val craftFor = fn(wave:num):list<str> {
 }
 
 /** Anything solid the ship may run into. */
-type Body = {| x: num, y: num, radius: num, rock: num, craft: num |}
+type Body = {| x: num, y: num, radius: num, rock: num, craft: num, boss: bool |}
 
 val bodies = fn(rocks:list<Rock>, ufos:list<ufo.Ufo>, ship:Ship, reach:num):list<Body> {
     val near = fn(x:num, y:num, radius:num):bool { touching(ship.x, ship.y, x, y, radius + reach) }
     val solid = rocks /> filter(fn(it) { near(it.x, it.y, radiusOf(it.size)) }) /> map(fn(it) {
-        {x: it.x, y: it.y, radius: radiusOf(it.size), rock: it.id, craft: 0}
+        {x: it.x, y: it.y, radius: radiusOf(it.size), rock: it.id, craft: 0, boss: false}
     })
     val craft = ufos /> filter(fn(it) { near(it.x, it.y, ufo.traitsOf(it.kind).radius) }) /> map(fn(it) {
-        {x: it.x, y: it.y, radius: ufo.traitsOf(it.kind).radius, rock: 0, craft: it.id}
+        {
+            x: it.x, y: it.y, radius: ufo.traitsOf(it.kind).radius, rock: 0, craft: it.id,
+            boss: ufo.traitsOf(it.kind).boss,
+        }
     })
     solid + craft
 }
 
 /** Throws the ship and what it touched apart, for a price in charge. */
-val bump = fn(ship:Ship, body:Body):Ship {
+val bump = fn(ship:Ship, body:Body, cost:num):Ship {
     val away = space.toward(body.x, body.y, ship.x, ship.y)
-    val energy = math.max(0, ship.energy - bumpCost)
+    val energy = math.max(0, ship.energy - cost)
     ship + {
         vx: math.cos(away) * 3, vy: math.sin(away) * 3,
         energy: energy, locked: ship.locked || energy == 0,
@@ -546,8 +587,23 @@ val shove = fn(rock:Rock, ship:Ship):Rock {
     rock + {vx: math.cos(away) * speed, vy: math.sin(away) * speed}
 }
 
+/** A new ship in the middle, or across the field from a boss that is there. */
+val respawn = fn(ufos:list<ufo.Ufo>):Ship {
+    val ship = newShip(safeTime)
+    val there = find(ufos, fn(it) {
+        ufo.traitsOf(it.kind).boss && touching(ship.x, ship.y, it.x, it.y, 150)
+    })
+    match there {
+        nil => ship
+        it:ufo.Ufo => ship + {x: wrap(it.x + width / 2, width), y: wrap(it.y + height / 2, height)}
+    }
+}
+
 /** The state one step later. `events` lists what happened during this step. */
-export val step = fn(state:State, input:Input):State {
+export val step = fn(state:State, asking:Input):State {
+    // With no lives left there is no ship to steer, hit or arm.
+    val gone = over(state)
+    val input = if (gone) { idle } else { asking }
     val rng = random.generator(state.rng)
     val timed = powers.tick(state.powers)
     val stats = powers.stats(timed)
@@ -618,10 +674,12 @@ export val step = fn(state:State, input:Input):State {
     })
 
     // Craft shoot, but not at a ship that cannot yet be hit.
-    val ready = fn(it:ufo.Ufo):bool { it.cooldown == 0 && ship.safe == 0 }
-    val volley = fought.ufos /> filter(ready) /> map(fn(it:ufo.Ufo):ufo.Bolt { ufo.shoot(rng, it, target) })
+    val ready = fn(it:ufo.Ufo):bool { it.cooldown == 0 && ship.safe == 0 && !gone }
+    val volley = fought.ufos /> filter(ready) /> reduce([], fn(so:list<ufo.Bolt>, it:ufo.Ufo) {
+        so + ufo.volley(rng, it, target)
+    })
     val armed = fought.ufos /> map(fn(it:ufo.Ufo):ufo.Ufo {
-        if (ready(it)) { it + {cooldown: ufo.traitsOf(it.kind).fireEvery} } else { it }
+        if (ready(it)) { it + {cooldown: ufo.wait(it)} } else { it }
     })
     val volleyed = fought.ufos /> filter(ready) /> map(fn(it) { craftEvent("bolt", it) })
     val bolts = state.bolts
@@ -633,14 +691,17 @@ export val step = fn(state:State, input:Input):State {
     // What reaches the ship: the shield takes it, or the ship is lost.
     val reach = if (ship.shielded) { shieldRadius } else { shipRadius }
     val incoming = bolts + volley
-    val reaching = incoming /> filter(fn(it) { ship.safe == 0 && touching(ship.x, ship.y, it.x, it.y, reach + 2) })
+    val exposed = ship.safe == 0 && !gone
+    val reaching = incoming /> filter(fn(it) { exposed && touching(ship.x, ship.y, it.x, it.y, reach + 2) })
     val remaining = if (len(reaching) == 0) {
         incoming
     } else {
         incoming /> filter(fn(it) { !touching(ship.x, ship.y, it.x, it.y, reach + 2) })
     }
-    val solid = if (ship.safe == 0) { bodies(broken.rocks, armed, ship, reach) } else { [] }
-    val crash = !ship.shielded && (len(solid) > 0 || len(reaching) > 0)
+    val solid = if (exposed) { bodies(broken.rocks, armed, ship, reach) } else { [] }
+    // A boss met with the dozer is shoved and struck, not destroyed.
+    val bladed = fn(it:Body):bool { stats.dozer && it.boss && dozed(ship, it.x, it.y, it.radius) }
+    val crash = !ship.shielded && (any(solid, fn(it) { !bladed(it) }) || len(reaching) > 0)
 
     val blocked = if (ship.shielded && len(reaching) > 0) {
         val energy = math.max(0, ship.energy - blockCost * len(reaching))
@@ -648,13 +709,13 @@ export val step = fn(state:State, input:Input):State {
     } else {
         ship
     }
-    val touched:Body|nil = if (ship.shielded && len(solid) > 0) { solid[0] } else { nil }
+    val touched:Body|nil = if (!crash && len(solid) > 0) { solid[0] } else { nil }
     val after:Ship = if (crash) {
-        newShip(safeTime)
+        respawn(armed)
     } else {
         match touched {
             nil => blocked
-            body:Body => bump(blocked, body)
+            body:Body => bump(blocked, body, if (ship.shielded) { bumpCost } else { 0 })
         }
     }
     // A shield also strikes a craft it rams.
@@ -682,7 +743,7 @@ export val step = fn(state:State, input:Input):State {
 
     // Picking up.
     val taken = struck.pickups /> filter(fn(it) {
-        !crash && touching(ship.x, ship.y, it.x, it.y, shipRadius + pickupRadius)
+        !crash && !gone && touching(ship.x, ship.y, it.x, it.y, shipRadius + pickupRadius)
     })
     val pickups = if (len(taken) == 0) {
         struck.pickups
@@ -696,16 +757,23 @@ export val step = fn(state:State, input:Input):State {
     }
     val collected = taken /> map(fn(it:Pickup):Event { shipEvent("powerup", after) + {what: it.kind} })
 
-    // Waves turn on the rocks alone; craft stay on into the next.
-    val cleared = len(rocks) == 0
-    val wave = if (cleared) { state.wave + 1 } else { state.wave }
-    val next = if (cleared) { field(rng, struck.nextId, wave, after) } else { rocks }
-    val afterField = if (cleared) { struck.nextId + len(next) } else { struck.nextId }
+    // A wave ends when the rocks are gone, and the boss if it has one; other
+    // craft stay on into the next. Then comes a breather.
+    val bossAbout = any(struck.ufos, fn(it) { ufo.traitsOf(it.kind).boss })
+    val cleared = state.lull == 0 && len(rocks) == 0 && !bossAbout && !gone
+    val lull = if (cleared) { lullTime } else if (state.lull > 0 && !gone) { state.lull - 1 } else { state.lull }
+    val begins = state.lull == 1 && !gone
+    val wave = if (begins) { state.wave + 1 } else { state.wave }
+    val fresh = if (begins) { field(rng, struck.nextId, wave, after) } else { [] }
+    val boss = if (begins) { bossFor(rng, struck.nextId + len(fresh), wave, after) } else { [] }
+    val afterField = struck.nextId + len(fresh) + len(boss)
 
-    // Another craft arrives when its time comes, on the far side of the ship.
-    val room = if (wave >= 4) { 2 } else { 1 }
-    val timer = if (len(struck.ufos) < room) { state.ufoTimer - 1 } else { state.ufoTimer }
-    val due = timer <= 0
+    // Another craft arrives when its time comes, on the far side of the ship,
+    // but not while a boss has the field.
+    val room = if (wave >= 8) { 3 } else if (wave >= 4) { 2 } else { 1 }
+    val waiting = !bossAbout && len(boss) == 0 && len(struck.ufos) < room
+    val timer = if (waiting) { state.ufoTimer - 1 } else { state.ufoTimer }
+    val due = waiting && timer <= 0
     val arrival = if (due) {
         [ufo.arrive(rng, afterField, rng.pick(craftFor(wave)), wrap(after.x + width / 2, width), rng.float() * height)]
     } else {
@@ -715,23 +783,42 @@ export val step = fn(state:State, input:Input):State {
     val happened = struck.events + collected +
         // A crash is where the ship was, not where it comes back.
         (if (crash) { [shipEvent("crash", ship)] } else { [] }) +
-        (if (cleared) { [shipEvent("wave", after)] } else { [] }) +
+        (if (cleared) { [shipEvent("cleared", after)] } else { [] }) +
+        (if (begins) { [shipEvent("wave", after)] } else { [] }) +
+        (boss /> map(fn(it) { craftEvent("boss", it) })) +
         (arrival /> map(fn(it) { craftEvent("ufo", it) }))
+
+    // Score: every kill of the step, times the combo they bring it to.
+    val worth = happened /> map(fn(it:Event) { score.points(it.kind, it.size, it.what) })
+        /> filter(fn(it) { it > 0 })
+    val lasting = if (state.chainTime > 1) { state.chain } else { 0 }
+    val chain = lasting + len(worth)
+    val gained = worth /> reduce(0, fn(sum, it) { sum + it }) * score.multiplier(chain)
+    val total = state.score + if (gone) { 0 } else { gained }
+    val extra = int(total / score.lifeEvery) - int(state.score / score.lifeEvery)
+    val lives = state.lives + extra - (if (crash) { 1 } else { 0 })
+    val news = (if (extra > 0) { [shipEvent("extra", after)] } else { [] }) +
+        (if (lives == 0 && !gone) { [shipEvent("over", ship)] } else { [] })
 
     state + {
         tick: state.tick + 1,
         ship: after,
         shots: fought.shots,
-        rocks: next,
+        rocks: rocks + fresh,
         nextId: if (due) { afterField + 1 } else { afterField },
         wave: wave,
         crashes: if (crash) { state.crashes + 1 } else { state.crashes },
         powers: held,
         pickups: pickups,
-        ufos: struck.ufos + arrival,
+        ufos: struck.ufos + boss + arrival,
         bolts: if (crash) { [] } else { remaining },
         ufoTimer: if (due) { 600 + rng.below(300) } else { timer },
+        score: total,
+        lives: lives,
+        chain: if (crash) { 0 } else { chain },
+        chainTime: if (crash) { 0 } else if (len(worth) > 0) { score.comboTime } else { math.max(state.chainTime - 1, 0) },
+        lull: lull,
         rng: rng.state(),
-        events: happened,
+        events: happened + news,
     }
 }

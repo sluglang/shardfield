@@ -18,7 +18,7 @@ export val state = fn():sim.State {
     start + {
         nextId: 1000,
         ufos: range(2) /> map(fn(i) {
-            {id: 900 + i, kind: "hunter", hp: 2, x: 500 + i * 40, y: 100, vx: 1, vy: 0, cooldown: 30, age: 0}
+            {id: 900 + i, kind: "hunter", hp: 2, x: 500 + i * 40, y: 100, vx: 1, vy: 0, cooldown: 30, age: 0, full: 2}
         }),
         bolts: range(8) /> map(fn(i) { {x: 440 + i * 8, y: 300, vx: 0, vy: 0, life: 50} }),
         pickups: range(3) /> map(fn(i) { {id: 910 + i, kind: "spread", x: 560, y: 40 + i * 60, vx: 0, vy: 0, life: 500} }),

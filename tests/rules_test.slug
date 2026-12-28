@@ -1,0 +1,147 @@
+// Score, combos, lives and bosses.
+val test = import("slug.test")
+val {all, contains, filter, map, range, reduce} = import("slug.std")
+val sim = import("sim")
+val score = import("score")
+val powers = import("powers")
+val ufo = import("ufo")
+
+val still = fn(id:num, kind:str, size:num, x:num, y:num):sim.Rock {
+    {id: id, kind: kind, size: size, hp: sim.kindOf(kind).hits, x: x, y: y, vx: 0, vy: 0, angle: 0, spin: 0}
+}
+
+val bystander = still(99, "slate", 1, 40, 40)
+
+val world = fn():sim.State {
+    val start = sim.newGame(1)
+    start + {rocks: [bystander], nextId: 100, ufoTimer: 100000, ship: start.ship + {safe: 0}}
+}
+
+val steps = fn(state:sim.State, input:sim.Input, count:num):sim.State {
+    range(count) /> reduce(state, fn(now, i) { sim.step(now, input) })
+}
+
+val kindsOf = fn(state:sim.State):list<str> {
+    state.events /> map(fn(event) { event.kind })
+}
+
+val shotAt = fn(x:num, y:num):sim.Shot {
+    {x: x, y: y, vx: 0, vy: 0, life: 10, pierce: false, last: 0, bounces: 0}
+}
+
+val boss = fn(x:num, y:num, hp:num):ufo.Ufo {
+    {id: 60, kind: "bastion", hp: hp, full: 30, x: x, y: y, vx: 0, vy: 0, cooldown: 1000, age: 0}
+}
+
+val with = fn(state:sim.State, names:list<str>):sim.State {
+    state + {powers: names /> reduce(state.powers, fn(p, kind) { powers.grant(p, kind) })}
+}
+
+/** One small slate rock shot, worth 100 before any combo. */
+val kill = fn(state:sim.State, id:num):sim.State {
+    sim.step(state + {rocks: [still(id, "slate", 1, 200, 100), bystander], shots: [shotAt(200, 100)]}, sim.idle)
+}
+
+@test
+export val quickKillsMultiply = fn() {
+    val five = range(5) /> reduce(world(), fn(now, i) { kill(now, i + 1) })
+    // Four at once times, then the fifth doubles.
+    test.assertEqual(five.score, 600)
+    test.assertEqual(five.chain, 5)
+    val rested = kill(steps(five, sim.idle, score.comboTime), 7)
+    test.assertEqual([rested.score, rested.chain], [700, 1])
+}
+
+@test
+export val aCrashEndsTheCombo = fn() {
+    val one = kill(world(), 1)
+    val on = still(2, "slate", 2, one.ship.x, one.ship.y)
+    val crashed = sim.step(one + {rocks: [on, bystander]}, sim.idle)
+    test.assertEqual(crashed.chain, 0)
+}
+
+@test
+export val theLastCrashEndsTheGame = fn() {
+    val start = world()
+    val on = still(1, "slate", 2, start.ship.x, start.ship.y)
+    val last = sim.step(start + {lives: 1, rocks: [on, bystander]}, sim.idle)
+    test.assertTrue(sim.over(last))
+    test.assertTrue(contains(kindsOf(last), "over"))
+    // No ship: it cannot fire, be hit, or pick anything up.
+    val here = {id: 7, kind: "boost", x: last.ship.x, y: last.ship.y, vx: 0, vy: 0, life: 1000}
+    val later = steps(
+        last + {rocks: [on, bystander], pickups: [here]},
+        sim.idle + {fire: true, thrust: true}, sim.safeTime + 10,
+    )
+    test.assertEqual([later.crashes, later.lives, len(later.shots), len(later.pickups)], [1, 0, 0, 1])
+}
+
+@test
+export val enoughPointsBringALife = fn() {
+    val rich = kill(world() + {score: score.lifeEvery - 50}, 1)
+    test.assertEqual(rich.lives, score.startingLives + 1)
+    test.assertTrue(contains(kindsOf(rich), "extra"))
+}
+
+@test
+export val theFifthWaveHasABoss = fn() {
+    val game = sim.newGame(1, 5)
+    test.assertEqual(game.ufos /> map(fn(it) { it.kind }), ["bastion"])
+    test.assertEqual(len(game.rocks), 2)
+    test.assertEqual(sim.newGame(1, 10).ufos /> map(fn(it) { it.kind }), ["stalker"])
+    test.assertTrue(sim.newGame(1, 15).ufos[0].hp > game.ufos[0].hp)
+}
+
+@test
+export val theWaveWaitsForItsBoss = fn() {
+    val holding = steps(world() + {rocks: [], ufos: [boss(100, 100, 30)], wave: 5}, sim.idle, sim.lullTime * 2)
+    test.assertEqual([holding.wave, holding.lull, len(holding.ufos)], [5, 0, 1])
+    val last = sim.step(
+        world() + {rocks: [], ufos: [boss(100, 100, 1)], wave: 5, shots: [shotAt(100, 100)]}, sim.idle,
+    )
+    test.assertEqual(last.ufos, [])
+    test.assertTrue(contains(kindsOf(last), "cleared"))
+    test.assertEqual(last.score, 5000)
+}
+
+@test
+export val piercingShotsStrikeABossOnce = fn() {
+    val shot = shotAt(100, 100) + {pierce: true}
+    val after = steps(world() + {ufos: [boss(100, 100, 30)], shots: [shot]}, sim.idle, 3)
+    test.assertEqual(after.ufos[0].hp, 29)
+}
+
+@test
+export val lightningWearsABossDown = fn() {
+    // The ship faces up from the middle.
+    val start = with(world() + {ufos: [boss(320, 90, 30)]}, ["lightning"])
+    test.assertEqual(sim.step(start, sim.idle + {fire: true}).ufos[0].hp, 29)
+}
+
+@test
+export val theDozerOnlyDentsABoss = fn() {
+    val start = with(world() + {ufos: [boss(320, 145, 30)]}, ["dozer"])
+    val after = sim.step(start, sim.idle)
+    test.assertEqual(after.ufos[0].hp, 29)
+    test.assertEqual(after.crashes, 0)
+    test.assertTrue(after.ship.vy > 0, "thrown back")
+    test.assertNear(after.ship.energy, 100, 0.01)
+}
+
+@test
+export val aHurtBossFiresMore = fn() {
+    val fired = fn(hp:num):num {
+        val ready = boss(100, 100, hp) + {cooldown: 1}
+        len(sim.step(world() + {ufos: [ready]}, sim.idle).bolts)
+    }
+    test.assertEqual(fired(30), 10)
+    test.assertEqual(fired(15), 17)
+}
+
+@test
+export val theShipComesBackClearOfABoss = fn() {
+    val start = world() + {ufos: [boss(320, 180, 30)]}
+    val after = sim.step(start, sim.idle)
+    test.assertEqual(after.crashes, 1)
+    test.assertFalse(sim.touching(after.ship.x, after.ship.y, 320, 180, 150))
+}

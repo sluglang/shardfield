@@ -1,0 +1,32 @@
+// What things are worth, and how quick kills multiply it. All pure.
+
+val math = import("slug.math")
+
+export val startingLives = 3
+// A life is given each time the score passes another of these.
+export val lifeEvery = 10000
+// How long after a kill the next still counts in the same combo.
+export val comboTime = 150
+
+/** Points for one event, before any combo: a rock by size and kind, or a craft. */
+export val points = fn(kind:str, size:num, what:str):num {
+    match kind {
+        "break" => {
+            val bySize = if (size == 3) { 20 } else if (size == 2) { 50 } else { 100 }
+            val byKind = if (what == "iron") { 2 } else if (what == "ember") { 1.5 } else { 1 }
+            int(bySize * byKind)
+        }
+        "boom" => match what {
+            "drifter" => 500
+            "gunner" => 750
+            "hunter" => 1000
+            _ => 5000
+        }
+        _ => 0
+    }
+}
+
+/** From 1, one more for every five kills in a row, up to 8. */
+export val multiplier = fn(chain:num):num {
+    math.min(8, 1 + int(chain / 5))
+}

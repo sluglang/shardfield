@@ -3,25 +3,30 @@
 
 val math = import("slug.math")
 val random = import("slug.random")
+val {map, range} = import("slug.std")
 val space = import("space")
 
 export type Traits = {|
     radius: num, hp: num, speed: num, turn: num, fireEvery: num,
-    boltSpeed: num, life: num
+    boltSpeed: num, life: num, boss: bool
 |}
 
 export val kinds:map<str, Traits> = {
     // Weaves across the field and shoots roughly your way.
-    drifter: {radius: 9, hp: 1, speed: 1.2, turn: 0, fireEvery: 90, boltSpeed: 2.5, life: 1500},
+    drifter: {radius: 9, hp: 1, speed: 1.2, turn: 0, fireEvery: 90, boltSpeed: 2.5, life: 1500, boss: false},
     // Keeps its distance and shoots where you will be.
-    gunner: {radius: 10, hp: 3, speed: 0.8, turn: 0, fireEvery: 120, boltSpeed: 3.5, life: 1500},
+    gunner: {radius: 10, hp: 3, speed: 0.8, turn: 0, fireEvery: 120, boltSpeed: 3.5, life: 1500, boss: false},
     // Comes after you, but cannot turn sharply.
-    hunter: {radius: 9, hp: 2, speed: 1.6, turn: 0.028, fireEvery: 150, boltSpeed: 3, life: 2400},
+    hunter: {radius: 9, hp: 2, speed: 1.6, turn: 0.028, fireEvery: 150, boltSpeed: 3, life: 2400, boss: false},
+    // A boss: a slow fortress that fires rings of bolts.
+    bastion: {radius: 30, hp: 30, speed: 0.5, turn: 0, fireEvery: 100, boltSpeed: 2.2, life: 1000000, boss: true},
+    // A boss: follows you, firing fans that lead.
+    stalker: {radius: 24, hp: 36, speed: 0.9, turn: 0.015, fireEvery: 90, boltSpeed: 3.2, life: 1000000, boss: true},
 }
 
 export type Ufo = {|
     id: num, kind: str, hp: num, x: num, y: num, vx: num, vy: num,
-    cooldown: num, age: num
+    cooldown: num, age: num, full: num
 |}
 
 export type Bolt = {| x: num, y: num, vx: num, vy: num, life: num |}
@@ -37,13 +42,25 @@ val missing = fn(kind:str):never {
     throw Error(type = "shardfield.missing", msg = "no craft " + kind)
 }
 
-export val arrive = fn(rng:random.Generator, id:num, kind:str, x:num, y:num):Ufo {
+export val arrive = fn(rng:random.Generator, id:num, kind:str, x:num, y:num, toughness:num = 1):Ufo {
     val side = rng.pick([-1, 1])
     val traits = traitsOf(kind)
+    val hp = int(traits.hp * toughness)
     {
-        id: id, kind: kind, hp: traits.hp, x: x, y: y,
+        id: id, kind: kind, hp: hp, full: hp, x: x, y: y,
         vx: side * traits.speed, vy: 0, cooldown: traits.fireEvery, age: 0,
     }
+}
+
+/** A boss at half strength or less fights harder. */
+export val angry = fn(it:Ufo):bool {
+    traitsOf(it.kind).boss && it.hp * 2 <= it.full
+}
+
+/** Steps from one shot to the next. */
+export val wait = fn(it:Ufo):num {
+    val every = traitsOf(it.kind).fireEvery
+    if (angry(it)) { int(every * 0.7) } else { every }
 }
 
 val weave = fn(it:Ufo, traits:Traits):Ufo {
@@ -75,6 +92,8 @@ export val move = fn(it:Ufo, target:Target):Ufo {
     val steered = match it.kind {
         "drifter" => weave(it, traits)
         "gunner" => standOff(it, traits, target)
+        "bastion" => it + {vy: math.sin(it.age / 90) * traits.speed}
+        "stalker" => chase(it, if (angry(it)) { traits + {speed: traits.speed * 1.6} } else { traits }, target)
         _ => chase(it, traits, target)
     }
     steered + {
@@ -104,5 +123,33 @@ export val shoot = fn(rng:random.Generator, it:Ufo, target:Target):Bolt {
         x: it.x, y: it.y,
         vx: math.cos(angle) * traits.boltSpeed, vy: math.sin(angle) * traits.boltSpeed,
         life: 110,
+    }
+}
+
+val bolt = fn(it:Ufo, angle:num):Bolt {
+    val speed = traitsOf(it.kind).boltSpeed
+    {
+        x: it.x, y: it.y, vx: math.cos(angle) * speed, vy: math.sin(angle) * speed,
+        life: if (traitsOf(it.kind).boss) { 150 } else { 110 },
+    }
+}
+
+/** A ring all round, turned a little further each time. */
+val ring = fn(it:Ufo, count:num):list<Bolt> {
+    range(count) /> map(fn(i) { bolt(it, 2 * math.pi * i / count + it.age / 170) })
+}
+
+/** `count` bolts spread either side of `angle`. */
+val spreadOf = fn(it:Ufo, angle:num, count:num):list<Bolt> {
+    range(count) /> map(fn(i) { bolt(it, angle + (i - (count - 1) / 2) * 0.22) })
+}
+
+/** Everything `it` fires at once. */
+export val volley = fn(rng:random.Generator, it:Ufo, target:Target):list<Bolt> {
+    val at = space.toward(it.x, it.y, target.x, target.y)
+    match it.kind {
+        "bastion" => if (angry(it)) { ring(it, 14) + spreadOf(it, at, 3) } else { ring(it, 10) }
+        "stalker" => spreadOf(it, lead(it, target), if (angry(it)) { 7 } else { 5 })
+        _ => [shoot(rng, it, target)]
     }
 }

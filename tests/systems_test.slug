@@ -33,7 +33,7 @@ val firing = sim.idle + {fire: true}
 val jumping = sim.idle + {teleport: true}
 
 val craftAt = fn(kind:str, x:num, y:num):ufo.Ufo {
-    {id: 50, kind: kind, hp: ufo.traitsOf(kind).hp, x: x, y: y, vx: 0, vy: 0, cooldown: 1000, age: 0}
+    {id: 50, kind: kind, hp: ufo.traitsOf(kind).hp, x: x, y: y, vx: 0, vy: 0, cooldown: 1000, age: 0, full: ufo.traitsOf(kind).hp}
 }
 
 val shotAt = fn(x:num, y:num, pierce:bool):sim.Shot {
@@ -178,7 +178,7 @@ export val shootingDownACraftLeavesAPickup = fn() {
 export val craftArriveInTimeAndDoNotHoldUpAWave = fn() {
     val arrived = sim.step(world() + {ufoTimer: 1}, sim.idle)
     test.assertEqual(arrived.ufos /> map(fn(it) { it.kind }), ["drifter"])
-    val cleared = sim.step(arrived + {rocks: []}, sim.idle)
+    val cleared = steps(arrived + {rocks: []}, sim.idle, sim.lullTime + 1)
     test.assertEqual(cleared.wave, 2)
     test.assertEqual(len(cleared.ufos), 1)
 }
@@ -217,6 +217,7 @@ export val everyEventHasASound = fn() {
     val kinds = [
         "fire", "crack", "break", "crash", "wave", "shield", "bump", "block", "vanish",
         "arrive", "denied", "drop", "powerup", "ufo", "bolt", "hit", "boom", "zap", "ricochet",
+        "boss", "extra", "over",
     ]
     val events = kinds /> map(fn(kind:str):sim.Event {
         {kind: kind, x: 0, y: 0, vx: 0, vy: 0, angle: 0, size: 2, id: 0, what: ""}

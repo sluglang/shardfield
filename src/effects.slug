@@ -147,12 +147,23 @@ val burst = fn(rng:random.Generator, tick:num, so:Burst, event:sim.Event):Burst 
         "drop" => so + {flashes: so.flashes :+ flash(20, 18, 0xffffff, 0)}
         "ufo" => so + {flashes: so.flashes :+ flash(40, 30, 0xff4d6d, 0)}
         "hit" => so + {flashes: so.flashes :+ flash(18, 8, 0xffffff, event.id)}
-        "boom" => so + {
+        "boss" => so + {flashes: so.flashes :+ flash(90, 45, 0xff4d6d, 0), shake: math.max(so.shake, 4)}
+        "boom" => if (event.what == "bastion" || event.what == "stalker") {
+            so + {
+                particles: so.particles + spray(rng, tick, around + {
+                    count: 160, speed: 6, life: 80, size: 3, colours: [0xff4d6d, 0xffd166, 0xffffff, 0x9bf6ff],
+                }),
+                flashes: so.flashes :+ flash(140, 40, 0xffd166, 0),
+                shake: maxShake,
+            }
+        } else {
+            so + {
             particles: so.particles + spray(rng, tick, around + {
                 count: 40, speed: 3.5, life: 40, size: 2, colours: [0xff4d6d, 0xffd166, 0xffffff],
             }),
             flashes: so.flashes :+ flash(36, 16, 0xff4d6d, 0),
             shake: math.max(so.shake, 3),
+            }
         }
         "wave" => so + {
             particles: so.particles + spray(rng, tick, around + {

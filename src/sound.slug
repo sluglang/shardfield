@@ -108,6 +108,11 @@ val voices:list<Voice> = [
     {name: "ricochet", make: fn() { sweep(0.08, 1500, 2100, 0) }},
     {name: "hit", make: fn() { sweep(0.07, 900, 600, 0.8) }},
     {name: "boom", make: fn() { rumble(0.6, 3, 110) }},
+    {name: "alarm", make: fn() {
+        synth(0.9, fn(t, i) { square(2 * math.pi * (if ((t % 0.3) < 0.15) { 440 } else { 330 }) * t) * 0.35 })
+    }},
+    {name: "extra", make: fn() { sweep(0.5, 500, 2000, 0.2) }},
+    {name: "over", make: fn() { sweep(1.1, 440, 80, 0.5) }},
 ]
 
 export val names = voices /> map(fn(voice) { voice.name })
@@ -125,7 +130,8 @@ export val cues = fn(game:sim.State):list<Cue> {
     val pitch = 0.92 + (game.tick % 5) * 0.04
     // Several beams and leaps in one step make one crackle.
     val first = find(game.events, fn(event) { event.kind == "zap" })
-    val heard = game.events /> filter(fn(event) { event.kind != "zap" })
+    // A cleared field makes no sound of its own.
+    val heard = game.events /> filter(fn(event) { event.kind != "zap" && event.kind != "cleared" })
     val events = match first {
         nil => heard
         zap:sim.Event => heard :+ zap
@@ -138,11 +144,12 @@ export val cues = fn(game:sim.State):list<Cue> {
             "break" => {name: "break${event.size}", volume: 0.7, pitch: pitch}
             "crack" => {name: "crack", volume: 0.6, pitch: pitch}
             "wave" => {name: "wave", volume: 0.6, pitch: 1}
+            "boss" => {name: "alarm", volume: 0.7, pitch: 1}
             _ => {name: event.kind, volume: 0.8, pitch: 1}
         }
     })
     // Short puffs that overlap, as a looped sound would leave gaps.
-    val thrust = if (game.ship.thrusting && game.tick % 5 == 0) {
+    val thrust = if (game.ship.thrusting && game.lives > 0 && game.tick % 5 == 0) {
         [{name: "thrust", volume: 0.25, pitch: pitch}]
     } else {
         []

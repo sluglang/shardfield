@@ -12,3 +12,7 @@ sha256 = "54db1aab574f9b77303780b3b0206d38cd6a0d6ec6cf900718e283794de3419e"
 [dependencies.slug-os-process]
 url = "https://github.com/sluglang/slug-rs/releases/download/v0.12.0/slug-os-process-0.12.0.clutch"
 sha256 = "b5af1670095659b2ecee1b5e80cdc5a52554518e392b3a0ff5a4e7112faf54d6"
+
+[dependencies.slug-io-fs]
+url = "https://github.com/sluglang/slug-rs/releases/download/v0.11.2/slug-io-fs-0.11.2.clutch"
+sha256 = "e7643273f4e9793bb943f884d55fc1d6e505161f556981538b088e76454c4f83"

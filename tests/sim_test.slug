@@ -162,9 +162,17 @@ export val crashingRespawnsSafely = fn() {
 export val aClearedFieldBringsMoreRocks = fn() {
     val state = world([still(1, "slate", 1, 200, 100)]) + {shots: [shot(200, 100)]}
     val after = sim.step(state, sim.idle)
-    test.assertEqual(after.wave, 2)
-    test.assertEqual(kindsOf(after), ["break", "wave"])
-    test.assertEqual(len(after.rocks), 5)
+    test.assertEqual(after.wave, 1)
+    test.assertEqual(kindsOf(after), ["break", "cleared"])
+    test.assertEqual(len(after.rocks), 0)
+    // The next wave comes after a breather, and only once.
+    val waiting = steps(after, sim.idle, sim.lullTime - 1)
+    test.assertEqual([waiting.wave, len(waiting.rocks)], [1, 0])
+    val begun = sim.step(waiting, sim.idle)
+    test.assertEqual([begun.wave, len(begun.rocks)], [2, 5])
+    test.assertEqual(kindsOf(begun), ["wave"])
+    val on = steps(begun, sim.idle, 5)
+    test.assertEqual([on.wave, len(on.rocks)], [2, 5])
 }
 
 val script = fn(tick:num):sim.Input {
