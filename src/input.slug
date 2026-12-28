@@ -2,6 +2,7 @@
 
 val arcade = import("slug.arcade")
 val sim = import("sim")
+val flow = import("flow")
 
 export val read = fn():sim.Input {
     {
@@ -11,5 +12,19 @@ export val read = fn():sim.Input {
         fire: arcade.down("space"),
         shield: arcade.down("down") || arcade.down("s"),
         teleport: arcade.pressed("shift") || arcade.pressed("e"),
+    }
+}
+
+/** What the screens hear, along with the ship's keys. */
+export val keys = fn():flow.Keys {
+    {
+        play: read(),
+        confirm: arcade.pressed("space") || arcade.pressed("enter"),
+        back: arcade.pressed("escape"),
+        pause: arcade.pressed("p") || arcade.pressed("tab"),
+        up: arcade.pressed("up") || arcade.pressed("w"),
+        down: arcade.pressed("down") || arcade.pressed("s"),
+        left: arcade.pressed("left") || arcade.pressed("a"),
+        right: arcade.pressed("right") || arcade.pressed("d"),
     }
 }

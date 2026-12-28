@@ -30,11 +30,14 @@ export type Arc = {| x: num, y: num, dx: num, dy: num, born: num, life: num |}
 
 export type Effects = {|
     tick: num, rng: num, shake: num, driftX: num, driftY: num,
-    particles: list<Particle>, flashes: list<Flash>, arcs: list<Arc>
+    particles: list<Particle>, flashes: list<Flash>, arcs: list<Arc>,
+    banner: str, bannerBorn: num
 |}
 
+export val bannerTime = 110
+
 export val start = fn(seed:num):Effects {
-    {tick: 0, rng: seed, shake: 0, driftX: 0, driftY: 0, particles: [], flashes: [], arcs: []}
+    {tick: 0, rng: seed, shake: 0, driftX: 0, driftY: 0, particles: [], flashes: [], arcs: [], banner: "", bannerBorn: 0}
 }
 
 /** Where a particle is at `tick`: it slows to a stop as its life ends. */
@@ -203,7 +206,19 @@ export val step = fn(effects:Effects, game:sim.State):Effects {
     } else {
         []
     }
+    // The words across the middle, the latest winning.
+    val banner = game.events /> reduce("", fn(words:str, event) {
+        match event.kind {
+            "wave" => "WAVE ${game.wave}"
+            "boss" => "BOSS"
+            "cleared" => "WAVE CLEAR"
+            "extra" => "EXTRA SHIP"
+            _ => words
+        }
+    })
     {
+        banner: if (banner == "") { effects.banner } else { banner },
+        bannerBorn: if (banner == "") { effects.bannerBorn } else { tick },
         tick: tick, rng: rng.state(), shake: after.shake,
         driftX: effects.driftX + ship.vx, driftY: effects.driftY + ship.vy,
         particles: capped(after.particles + exhaust), flashes: after.flashes, arcs: after.arcs,

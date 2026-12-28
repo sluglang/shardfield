@@ -1,0 +1,31 @@
+// Long games flown by the pilot, to find faults and see how far it gets:
+// `slug bench/soak.slug` (headless).
+val {each, range, reduce} = import("slug.std")
+val time = import("slug.time")
+val sim = import("sim")
+val pilot = import("pilot")
+val powers = import("powers")
+
+val steps = 20000
+
+val main = fn() {
+    each(range(6), fn(seed:num) {
+        // Odd seeds start at a boss, with a weapon to get through it.
+        val wave = if (seed % 2 == 1) { 5 * (1 + seed % 3) } else { 1 }
+        val start = sim.newGame(seed, wave) + {lives: 30}
+        val began = time.monotonicMs()
+        val last = range(steps) /> reduce(start, fn(game, i) {
+            if (sim.over(game)) {
+                game
+            } else {
+                val armed = if (wave > 1) { game + {powers: powers.grant(game.powers, "rapid")} } else { game }
+                sim.step(armed, pilot.steer(armed))
+            }
+        })
+        println(
+            "seed $seed from wave $wave: reached ${last.wave}, score ${last.score}, ",
+            "${last.lives} lives left, ${len(last.ufos)} craft, ${len(last.bolts)} bolts, ",
+            "${time.monotonicMs() - began} ms",
+        )
+    })
+}

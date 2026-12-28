@@ -9,6 +9,7 @@ val art = import("art")
 val effects = import("effects")
 val powers = import("powers")
 val ufo = import("ufo")
+val score = import("score")
 
 /** Calls `paint` at (`x`, `y`), and again across each edge it reaches over. */
 val wrapped = fn(x:num, y:num, reach:num, paint:fn(num, num):any|nil):nil {
@@ -131,10 +132,31 @@ val pickups = fn(assets:art.Art, all:list<sim.Pickup>):nil {
 val craft = fn(assets:art.Art, all:list<ufo.Ufo>):nil {
     each(all, fn(it) {
         val picture = must(assets.craft[it.kind], "no art for " + it.kind)
-        // Only the hunter turns to face where it goes. A craft about to leave fades.
-        val angle = if (it.kind == "hunter") { math.degrees(math.atan2(it.vy, it.vx)) } else { 0 }
+        // What chases turns to face where it goes, and the fortress spins. A
+        // craft about to leave fades.
+        val angle = match it.kind {
+            "hunter", "stalker" => math.degrees(math.atan2(it.vy, it.vx))
+            "bastion" => it.age * 0.4
+            _ => 0
+        }
         val alpha = fading(ufo.traitsOf(it.kind).life - it.age)
-        wrapped(it.x, it.y, 20, fn(x, y) { arcade.draw(picture, x, y, {angle: angle, alpha: alpha}) })
+        wrapped(it.x, it.y, ufo.traitsOf(it.kind).radius + 12, fn(x, y) {
+            arcade.draw(picture, x, y, {angle: angle, alpha: alpha})
+        })
+    })
+}
+
+/** The glow round a boss, hotter once it is angry, and its flash when struck. */
+val bosses = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
+    each(state.ufos, fn(it) {
+        val traits = ufo.traitsOf(it.kind)
+        if (traits.boss) {
+            val struck = any(show.flashes, fn(flash) { flash.id == it.id })
+            val colour = if (struck) { 0xffffff } else if (ufo.angry(it)) { 0xff9f1c } else { 0xff4d6d }
+            wrapped(it.x, it.y, traits.radius * 2, fn(x, y) {
+                glow(assets, x, y, traits.radius * 1.8, colour, if (struck) { 200 } else { 90 })
+            })
+        }
     })
 }
 
@@ -220,6 +242,7 @@ val world = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
     // Everything from here to the ship adds light.
     hitFlashes(assets, state.rocks, show)
     lights(assets, state)
+    bosses(assets, state, show)
     each(state.shots, fn(it) {
         val colour = if (it.bounces > 0) { 0x80ff9f } else if (it.pierce) { 0x9bf6ff } else { 0xffe66d }
         glow(assets, it.x, it.y, 10, colour, 140)
@@ -231,8 +254,10 @@ val world = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
         glow(assets, it.x, it.y, it.radius * (1.6 - strength * 0.6), it.colour, 190 * strength)
     })
     lightning(show)
-    blade(assets, state.ship, state.powers.dozer, state.tick)
-    ship(assets, state.ship, state.tick)
+    if (!sim.over(state)) {
+        blade(assets, state.ship, state.powers.dozer, state.tick)
+        ship(assets, state.ship, state.tick)
+    }
 }
 
 /** The shield's charge, and what powers are running. */
@@ -251,13 +276,48 @@ val gauges = fn(state:sim.State):nil {
     })
 }
 
-export val draw = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
+/** The boss's strength, across the top. */
+val health = fn(state:sim.State):nil {
+    each(state.ufos, fn(it) {
+        if (ufo.traitsOf(it.kind).boss) {
+            arcade.rect(220, 10, 200, 7, 0x333a55, {fill: false})
+            arcade.rect(221, 11, 198 * it.hp / it.full, 5, if (ufo.angry(it)) { 0xff9f1c } else { 0xff4d6d })
+        }
+    })
+}
+
+/** Score and combo, ships left, the wave, and news across the middle. */
+val hud = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
+    arcade.text(8, 8, "WAVE ${state.wave}", 0x8899bb)
+    // The ships in reserve, this one included.
+    each(range(math.min(state.lives, 6)), fn(i:num) {
+        arcade.draw(assets.ship, 16 + i * 17, 25, {angle: -90, scale: 0.8})
+    })
+    gauges(state)
+    val points = "${state.score}"
+    arcade.text(sim.width - 8 - arcade.textWidth(points, 2), 8, points, 0xffffff, 2)
+    val times = score.multiplier(state.chain)
+    if (times > 1) {
+        val words = "x$times"
+        arcade.text(sim.width - 8 - arcade.textWidth(words, 2), 30, words, 0xffe66d, 2)
+    }
+    health(state)
+    val age = show.tick - show.bannerBorn
+    if (show.banner != "" && age < effects.bannerTime) {
+        val alpha = int(255 * math.min(1, (effects.bannerTime - age) / 30))
+        arcade.text(
+            (sim.width - arcade.textWidth(show.banner, 3)) / 2, 90, show.banner,
+            0x9bf6ff, 3, {alpha: alpha},
+        )
+    }
+}
+
+/** The field, and unless `words` is false the figures over it. */
+export val draw = fn(assets:art.Art, state:sim.State, show:effects.Effects, words:bool = true):nil {
     arcade.clear(0x0b0d1a)
     val x = sim.width / 2 + show.shake * math.sin(show.tick * 2.1)
     val y = sim.height / 2 + show.shake * math.cos(show.tick * 2.7)
     arcade.camera({x: x, y: y}, fn() { world(assets, state, show) })
     // The words stay still.
-    arcade.text(8, 8, "WAVE ${state.wave}", 0x8899bb)
-    arcade.text(8, 22, "CRASHES ${state.crashes}", 0x8899bb)
-    gauges(state)
+    if (words) { hud(assets, state, show) }
 }

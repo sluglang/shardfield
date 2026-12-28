@@ -1,0 +1,41 @@
+// Flies the ship in the attract mode: turn to the nearest thing, fire, and keep
+// the shield for when it gets close. Pure.
+
+val math = import("slug.math")
+val {map, reduce} = import("slug.std")
+val sim = import("sim")
+val space = import("space")
+val ufo = import("ufo")
+
+type Target = {| x: num, y: num, radius: num, far: num |}
+
+export val steer = fn(game:sim.State):sim.Input {
+    val ship = game.ship
+    val sized = fn(x:num, y:num, radius:num):Target {
+        val far = math.hypot(sim.apart(ship.x, x, sim.width), sim.apart(ship.y, y, sim.height))
+        {x: x, y: y, radius: radius, far: far - radius}
+    }
+    val all = (game.rocks /> map(fn(it) { sized(it.x, it.y, sim.radiusOf(it.size)) })) +
+        (game.ufos /> map(fn(it) { sized(it.x, it.y, ufo.traitsOf(it.kind).radius) }))
+    val none:Target|nil = nil
+    val nearest = all /> reduce(none, fn(best:Target|nil, it:Target):Target|nil {
+        match best {
+            nil => it
+            found:Target => if (it.far < found.far) { it } else { found }
+        }
+    })
+    match nearest {
+        nil => sim.idle
+        it:Target => {
+            val turn = space.toward(ship.x, ship.y, it.x, it.y) - ship.angle
+            val off = math.atan2(math.sin(turn), math.cos(turn))
+            sim.idle + {
+                left: off < -0.07,
+                right: off > 0.07,
+                fire: math.abs(off) < 0.2,
+                thrust: it.far > 170 && math.hypot(ship.vx, ship.vy) < 2,
+                shield: it.far < 26 && ship.energy > 15,
+            }
+        }
+    }
+}

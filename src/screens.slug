@@ -1,0 +1,72 @@
+// Draws each screen: the field from `render`, and over it the words. It only
+// reads the flow.
+
+val arcade = import("slug.arcade")
+val {each, range} = import("slug.std")
+val sim = import("sim")
+val art = import("art")
+val render = import("render")
+val flow = import("flow")
+
+val centred = fn(y:num, message:str, colour:num, scale:num = 1):nil {
+    arcade.text((sim.width - arcade.textWidth(message, scale)) / 2, y, message, colour, scale)
+}
+
+val table = fn(it:flow.Flow, top:num):nil {
+    if (len(it.table) == 0) {
+        centred(top, "NO SCORES YET", 0x8899bb)
+    } else {
+        centred(top, "HIGH SCORES", 0x36f1cd)
+        each(range(len(it.table)), fn(i:num) {
+            val entry = it.table[i]
+            val y = top + 18 + i * 13
+            arcade.text(220, y, "${i + 1}", 0x8899bb)
+            arcade.text(248, y, entry.name, 0xffffff)
+            val score = "${entry.score}"
+            arcade.text(370 - arcade.textWidth(score), y, score, 0xffe66d)
+            arcade.text(390, y, "W${entry.wave}", 0x8899bb)
+        })
+    }
+}
+
+val title = fn(it:flow.Flow):nil {
+    centred(46, "SHARDFIELD", 0x9bf6ff, 6)
+    // Blinks slowly.
+    if (it.age % 60 < 42) { centred(130, "PRESS SPACE", 0xffffff, 2) }
+    table(it, 176)
+    centred(320, "ARROWS STEER   SPACE FIRE   DOWN SHIELD   SHIFT TELEPORT   P PAUSE", 0x56657f)
+}
+
+val entry = fn(it:flow.Flow):nil {
+    centred(70, "A HIGH SCORE", 0x36f1cd, 3)
+    centred(118, "${it.game.score}", 0xffe66d, 3)
+    each(range(flow.nameLength), fn(i:num) {
+        val x = 276 + i * 36
+        arcade.text(x, 180, flow.letters[it.name[i]], 0xffffff, 4)
+        if (i == it.cursor) { arcade.rect(x, 224, 24, 3, 0xffe66d) }
+    })
+    centred(262, "UP AND DOWN CHOOSE   SPACE NEXT", 0x8899bb)
+}
+
+export val draw = fn(assets:art.Art, it:flow.Flow):nil {
+    val bare = it.mode == "title" || it.mode == "entry"
+    render.draw(assets, it.game, it.show, !bare)
+    match it.mode {
+        "title" => title(it)
+        "demo" => {
+            centred(150, "SHARDFIELD", 0x9bf6ff, 3)
+            if (it.age % 60 < 42) { centred(320, "DEMO  -  PRESS SPACE", 0xffffff) }
+        }
+        "pause" => {
+            arcade.rect(0, 0, sim.width, sim.height, 0x000000, {alpha: 130})
+            centred(140, "PAUSED", 0xffffff, 4)
+            centred(196, "P TO GO ON   ESC FOR THE TITLE", 0x8899bb)
+        }
+        "over" => {
+            centred(130, "GAME OVER", 0xff4d6d, 5)
+            centred(196, "SCORE ${it.game.score}", 0xffffff, 2)
+        }
+        "entry" => entry(it)
+        _ => nil
+    }
+}

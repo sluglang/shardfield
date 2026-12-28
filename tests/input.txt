@@ -1,14 +1,20 @@
-# frame keys held from then on
-0 space
-20 space up
-60 space right
+# frame keys held from then on. The title is up first.
+0 -
+3 space
+23 space up
+63 space right
 # Hold fire, so that the first craft lives long enough to shoot.
-90 up
-120 left up
-180 -
-200 down
-220 e
-221 -
-300 down
-520 space
+93 up
+123 left up
+183 -
+203 down
+223 e
+224 -
+# Paused and back.
+260 p
+261 -
+280 p
+281 -
+303 down
+523 space
 end 600

@@ -2,3 +2,5 @@
 .slug/
 /dist/
 .DS_Store
+scores.json
+scores.json.new

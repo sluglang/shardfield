@@ -16,7 +16,7 @@ val scripted = fn():Run {
         },
     }
     // Wave 3, so that craft arrive within the run.
-    match process.run(["slug", "tests/headless_run.slug", "--shardfield.wave=3"], options) {
+    match process.run(["slug", "tests/headless_run.slug", "--shardfield.wave=3", "--shardfield.scores=none"], options) {
         {value}: Result.Ok => {
             test.assertEqual(value.status, 0, fromBytes(value.stderr))
             {drawing: fromBytes(value.stdout), sounds: fromBytes(value.stderr)}
@@ -29,7 +29,10 @@ val scripted = fn():Run {
 export val aScriptedRunRepeats = fn() {
     val first = scripted()
     test.assertTrue(containsText(first.drawing, "\ntexture "), "no textures were drawn")
+    test.assertTrue(containsText(first.drawing, "PRESS SPACE"), "there was no title")
+    test.assertTrue(containsText(first.drawing, "PAUSED"), "the game did not pause")
     test.assertTrue(containsText(first.drawing, "WAVE 3"), "the HUD was not drawn")
+    test.assertTrue(containsText(first.sounds, "effect bass"), "there was no music")
     test.assertTrue(containsText(first.sounds, "effect fire"), "no shot was heard")
     test.assertTrue(containsText(first.sounds, "effect thrust"), "no thrust was heard")
     test.assertTrue(containsText(first.sounds, "effect shield"), "the shield was not raised")

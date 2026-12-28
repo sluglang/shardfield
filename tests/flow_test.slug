@@ -1,0 +1,127 @@
+// The screens, the score table and the music.
+val test = import("slug.test")
+val fs = import("slug.io.fs")
+val {all, any, contains, filter, map, range, reduce} = import("slug.std")
+val sim = import("sim")
+val flow = import("flow")
+val scores = import("scores")
+val music = import("music")
+val sound = import("sound")
+
+val confirm = flow.noKeys + {confirm: true}
+val back = flow.noKeys + {back: true}
+val pause = flow.noKeys + {pause: true}
+
+val press = fn(it:flow.Flow, keys:flow.Keys):flow.Flow {
+    match flow.step(it, keys) {
+        nil => throw Error(type = "test", msg = "the game closed")
+        next:flow.Flow => next
+    }
+}
+
+val wait = fn(it:flow.Flow, count:num):flow.Flow {
+    range(count) /> reduce(it, fn(now, i) { press(now, flow.noKeys) })
+}
+
+val playing = fn():flow.Flow {
+    press(flow.start(3, []), confirm)
+}
+
+/** A game just lost with `score` points. */
+val lost = fn(it:flow.Flow, score:num):flow.Flow {
+    it + {mode: "over", age: 0, game: it.game + {lives: 0, score: score}}
+}
+
+val entry = fn(name:str, score:num):scores.Entry {
+    {name: name, score: score, wave: 2}
+}
+
+@test
+export val spaceStartsAndEscapeAtTheTitleLeaves = fn() {
+    val game = playing()
+    test.assertEqual([game.mode, game.game.lives, game.game.wave], ["play", 3, 1])
+    test.assertTrue(flow.step(flow.start(3, []), back) == nil)
+}
+
+@test
+export val pauseHoldsEverythingStill = fn() {
+    val paused = press(wait(playing(), 20), pause)
+    val later = wait(paused, 100)
+    test.assertEqual(later.mode, "pause")
+    test.assertTrue(later.game == paused.game && later.show == paused.show)
+    test.assertEqual([later.beat, later.sounds], [paused.beat, []])
+    test.assertEqual(press(later, pause).mode, "play")
+    test.assertEqual(press(later, back).mode, "title")
+}
+
+@test
+export val theDemoPlaysQuietlyAndAKeyEndsIt = fn() {
+    val demo = wait(flow.start(3, []), flow.demoAfter)
+    test.assertEqual(demo.mode, "demo")
+    val later = wait(demo, 200)
+    test.assertTrue(later.game.score > 0, "the pilot hit nothing")
+    test.assertEqual(later.sounds, [])
+    test.assertEqual(press(later, confirm).mode, "title")
+}
+
+@test
+export val dyingAsksForANameAndSavesIt = fn() {
+    val over = lost(playing(), 500)
+    // Fire still held does not skip past.
+    test.assertEqual(press(over, confirm).mode, "over")
+    val asked = press(wait(over, flow.lockout), confirm)
+    test.assertEqual(asked.mode, "entry")
+    val ready = wait(asked, flow.lockout)
+    val typed = press(press(ready, flow.noKeys + {up: true}), flow.noKeys + {down: true})
+    test.assertEqual(typed.name, [0, 0, 0])
+    val second = press(press(typed, flow.noKeys + {up: true}), confirm)
+    val done = press(press(second, confirm), confirm)
+    test.assertEqual([done.mode, done.save], ["title", true])
+    test.assertEqual(done.table /> map(fn(it) { [it.name, it.score] }), [["BAA", 500]])
+    test.assertFalse(press(done, flow.noKeys).save)
+}
+
+@test
+export val gamesForTryingThingsAreNotRanked = fn() {
+    val late = press(flow.start(3, [], 3), confirm)
+    test.assertEqual(press(wait(lost(late, 500), flow.lockout), confirm).mode, "title")
+}
+
+@test
+export val theTableKeepsTheBestInOrder = fn() {
+    val table = range(12) /> reduce([], fn(so:list<scores.Entry>, i) {
+        scores.insert(so, entry("A$i", (i * 7) % 12 * 10))
+    })
+    test.assertEqual(table /> map(fn(it) { it.score }), [110, 100, 90, 80, 70, 60, 50, 40])
+    test.assertFalse(scores.qualifies(table, 40))
+    test.assertTrue(scores.qualifies(table, 41))
+    // A later equal score goes after.
+    test.assertEqual(scores.insert([entry("OLD", 5)], entry("NEW", 5))[0].name, "OLD")
+}
+
+@test
+export val theTableSurvivesAFileAndRefusesRubbish = fn() {
+    val folder = fs.temporaryDirectory("shardfield-test-")
+    defer fs.removeAll(folder)
+    val path = fs.join([folder, "scores.json"])
+    test.assertEqual(scores.load(path), [])
+    val table = [entry("ABC", 900), entry("XYZ", 100)]
+    scores.save(path, table)
+    scores.save(path, table)
+    test.assertEqual(scores.load(path), table)
+    ["", "not json", "{}", "[1, 2]", "[{\"name\": 3}]"] /> map(fn(text:str) {
+        test.assertEqual(scores.parse(text), [], text)
+    })
+}
+
+@test
+export val theMusicHasNotesForEveryMood = fn() {
+    ["title", "play", "boss"] /> map(fn(mood:str) {
+        val notes = range(1024) /> reduce([], fn(so:list<sound.Cue>, i) { so + music.cues(i, mood) })
+        test.assertTrue(len(notes) > 20, mood)
+        test.assertTrue(all(notes, fn(it) { contains(sound.names, it.name) && it.pitch > 0.4 && it.pitch < 3.2 }), mood)
+    })
+    test.assertEqual(music.cues(0, "none"), [])
+    // An octave up doubles the pitch.
+    test.assertTrue(any(music.cues(48, "play"), fn(it) { it.name == "bass" && it.pitch > 1.99 && it.pitch < 2.01 }))
+}

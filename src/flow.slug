@@ -1,0 +1,193 @@
+// Which screen is up, and what a step does there: title, attract, play, pause,
+// game over and the entry of a name. All pure; `app` reads keys, plays the
+// sounds asked for and saves the table when told to.
+
+val {filter, map, reduce} = import("slug.std")
+val random = import("slug.random")
+val sim = import("sim")
+val effects = import("effects")
+val sound = import("sound")
+val music = import("music")
+val pilot = import("pilot")
+val powers = import("powers")
+val scores = import("scores")
+val ufo = import("ufo")
+
+export val demoAfter = 600
+export val demoFor = 1800
+// Keys are not heard for a moment after dying, as fire is likely still down.
+export val lockout = 45
+export val overFor = 300
+export val nameLength = 3
+export val letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 "
+
+/** `play` is what the ship hears; the rest are true on the step pressed. */
+export type Keys = {|
+    play: sim.Input, confirm: bool, back: bool, pause: bool,
+    up: bool, down: bool, left: bool, right: bool
+|}
+
+export val noKeys:Keys = {
+    play: sim.idle, confirm: false, back: false, pause: false,
+    up: false, down: false, left: false, right: false,
+}
+
+/**
+ * `mode` is "title", "demo", "play", "pause", "over" or "entry", and `age` how
+ * many steps it has been up. `wave` and `kept` are for trying things; a game
+ * that uses them is not ranked. `save` is true on a step that changed `table`.
+ */
+export type Flow = {|
+    mode: str, age: num, rng: num, beat: num, wave: num, kept: list<str>,
+    game: sim.State, show: effects.Effects, table: list<scores.Entry>,
+    name: list<num>, cursor: num, save: bool, sounds: list<sound.Cue>
+|}
+
+/** A field drifting with no ship, to lie behind the title. */
+val backdrop = fn(seed:num):sim.State {
+    sim.newGame(seed) + {lives: 0}
+}
+
+export val start = fn(seed:num, table:list<scores.Entry>, wave:num = 1, kept:list<str> = []):Flow {
+    {
+        mode: "title", age: 0, rng: seed, beat: 0, wave: wave, kept: kept,
+        game: backdrop(seed), show: effects.start(seed), table: table,
+        name: [0, 0, 0], cursor: 0, save: false, sounds: [],
+    }
+}
+
+export val ranked = fn(flow:Flow):bool {
+    flow.wave == 1 && len(flow.kept) == 0
+}
+
+val seeded = fn(flow:Flow):[num, num] {
+    val rng = random.generator(flow.rng)
+    val seed = rng.below(1000000)
+    [seed, rng.state()]
+}
+
+val to = fn(flow:Flow, mode:str):Flow {
+    flow + {mode: mode, age: 0}
+}
+
+/** A new game, played by the player or the pilot. */
+val begin = fn(flow:Flow, mode:str, wave:num):Flow {
+    val [seed, rng] = seeded(flow)
+    to(flow, mode) + {rng: rng, beat: 0, game: sim.newGame(seed, wave), show: effects.start(seed)}
+}
+
+val title = fn(flow:Flow):Flow {
+    val [seed, rng] = seeded(flow)
+    to(flow, "title") + {rng: rng, beat: 0, game: backdrop(seed), show: effects.start(seed)}
+}
+
+val advance = fn(flow:Flow, input:sim.Input):Flow {
+    val kept = flow.kept /> reduce(flow.game.powers, fn(p, kind) { powers.grant(p, kind) })
+    val game = sim.step(flow.game + {powers: kept}, input)
+    flow + {game: game, show: effects.step(flow.show, game)}
+}
+
+val cue = fn(flow:Flow, name:str):Flow {
+    flow + {sounds: flow.sounds :+ {name: name, volume: 0.6, pitch: 1}}
+}
+
+val playing = fn(flow:Flow, keys:Keys):Flow {
+    if (keys.pause || keys.back) {
+        cue(to(flow, "pause"), "menu")
+    } else {
+        val next = advance(flow, keys.play)
+        val heard = next + {sounds: sound.cues(next.game)}
+        if (sim.over(next.game)) { to(heard, "over") } else { heard }
+    }
+}
+
+val typing = fn(flow:Flow, keys:Keys):Flow {
+    val turn = (if (keys.up) { 1 } else { 0 }) - (if (keys.down) { 1 } else { 0 })
+    val shift = (if (keys.right) { 1 } else { 0 }) - (if (keys.left) { 1 } else { 0 })
+    val letter = (flow.name[flow.cursor] + turn + len(letters)) % len(letters)
+    val name = [0, 1, 2] /> map(fn(i) { if (i == flow.cursor) { letter } else { flow.name[i] } })
+    val cursor = (flow.cursor + shift + nameLength) % nameLength
+    val typed = flow + {name: name, cursor: cursor}
+    if (keys.confirm && flow.age > lockout / 2) {
+        if (flow.cursor < nameLength - 1) {
+            cue(typed + {cursor: flow.cursor + 1}, "menu")
+        } else {
+            val entry = {name: spelled(name), score: flow.game.score, wave: flow.game.wave}
+            cue(title(typed + {table: scores.insert(flow.table, entry), save: true}), "powerup")
+        }
+    } else if (turn != 0 || shift != 0) {
+        cue(typed, "menu")
+    } else {
+        typed
+    }
+}
+
+export val spelled = fn(name:list<num>):str {
+    name /> reduce("", fn(out:str, i) { out + letters[i] })
+}
+
+/** What music goes with the screen, or "" for none. */
+export val mood = fn(flow:Flow):str {
+    match flow.mode {
+        "title", "entry" => "title"
+        "play" => if (len(flow.game.ufos /> filter(fn(it) { ufo.traitsOf(it.kind).boss })) > 0) {
+            "boss"
+        } else {
+            "play"
+        }
+        _ => ""
+    }
+}
+
+/** The flow one step later, or nil to leave the game. */
+export val step = fn(flow:Flow, keys:Keys):Flow|nil {
+    if (flow.mode == "title" && keys.back) {
+        nil
+    } else {
+        val quiet = flow + {age: flow.age + 1, save: false, sounds: []}
+        val next = match flow.mode {
+            "title" => if (keys.confirm) {
+                cue(begin(quiet, "play", quiet.wave), "powerup")
+            } else if (quiet.age >= demoAfter) {
+                begin(quiet, "demo", 1)
+            } else {
+                advance(quiet, sim.idle)
+            }
+            // The pilot plays without sound, until a key or time ends it.
+            "demo" => if (keys.confirm || keys.back || quiet.age >= demoFor || sim.over(quiet.game)) {
+                title(quiet)
+            } else {
+                advance(quiet, pilot.steer(quiet.game))
+            }
+            "play" => playing(quiet, keys)
+            // Nothing moves.
+            "pause" => if (keys.pause || keys.confirm) {
+                cue(to(quiet, "play"), "menu")
+            } else if (keys.back) {
+                cue(title(quiet), "menu")
+            } else {
+                quiet
+            }
+            "over" => {
+                val after = advance(quiet, sim.idle)
+                if (after.age > overFor || (keys.confirm && after.age > lockout)) {
+                    if (ranked(after) && scores.qualifies(after.table, after.game.score)) {
+                        to(after, "entry") + {cursor: 0}
+                    } else {
+                        title(after)
+                    }
+                } else {
+                    after
+                }
+            }
+            _ => if (keys.back) { title(quiet) } else { typing(advance(quiet, sim.idle), keys) }
+        }
+        // The beat stops while paused, and picks up where it was.
+        val tune = mood(next)
+        if (tune == "") {
+            next
+        } else {
+            next + {beat: next.beat + 1, sounds: next.sounds + music.cues(next.beat, tune)}
+        }
+    }
+}

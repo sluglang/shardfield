@@ -1,0 +1,62 @@
+// The high-score table: what gets in, and keeping it in a file.
+
+val json = import("slug.fmt.json")
+val fs = import("slug.io.fs")
+val {filter} = import("slug.std")
+val {fromBytes} = import("slug.string")
+
+export val size = 8
+
+export type Entry = {| name: str, score: num, wave: num |}
+
+export val qualifies = fn(table:list<Entry>, score:num):bool {
+    score > 0 && (len(table) < size || score > table[size - 1].score)
+}
+
+/** `table` with `entry` in its place, after any that scored as much. */
+export val insert = fn(table:list<Entry>, entry:Entry):list<Entry> {
+    val all = (table /> filter(fn(it) { it.score >= entry.score })) +
+        [entry] + (table /> filter(fn(it) { it.score < entry.score }))
+    if (len(all) > size) { all[:size] } else { all }
+}
+
+/** The table written in `text`, or an empty one if it is not a table. */
+export val parse = fn(text:str):list<Entry> {
+    defer onerror(problem) { [] }
+    json.parse(text) as list<Entry>
+}
+
+/** The table kept at `path`, empty if there is none or it cannot be read. */
+export val load = fn(path:str):list<Entry> {
+    defer onerror(problem) {
+        println("shardfield: cannot read the scores: $problem")
+        []
+    }
+    if (fs.stat(path) == nil) {
+        []
+    } else {
+        val file = fs.openRead(path)
+        defer fs.close(file)
+        parse(fromBytes(fs.read(file) ?? 0x""))
+    }
+}
+
+/**
+ * Writes the table whole: to another file first, then renamed over the old. A
+ * failure is reported and the game goes on.
+ */
+export val save = fn(path:str, table:list<Entry>):nil {
+    defer onerror(problem) {
+        println("shardfield: cannot save the scores: $problem")
+        nil
+    }
+    write(path + ".new", json.stringify(table))
+    fs.rename(path + ".new", path)
+}
+
+val write = fn(path:str, text:str):nil {
+    val file = fs.openWrite(path)
+    defer fs.close(file)
+    fs.write(file, text)
+    fs.sync(file)
+}

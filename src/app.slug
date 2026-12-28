@@ -1,45 +1,45 @@
 // Joins the parts to `arcade.run`.
 
 val arcade = import("slug.arcade")
+val {filter} = import("slug.std")
+val {split} = import("slug.string")
 val sim = import("sim")
 val input = import("input")
 val sound = import("sound")
 val art = import("art")
-val render = import("render")
-val effects = import("effects")
-val powers = import("powers")
-val {reduce} = import("slug.std")
-val {split} = import("slug.string")
+val screens = import("screens")
+val flow = import("flow")
+val scores = import("scores")
 
 export val config = {width: sim.width, height: sim.height, title: "Shardfield", scale: 2}
 
-type App = {| game: sim.State, show: effects.Effects, art: art.Art |}
+type App = {| flow: flow.Flow, art: art.Art |}
 
-// `--shardfield.power=dozer,bounce` keeps those running, to try them out.
-val held = split(cfg("shardfield.power", ""), ",")
+// Where the high scores are kept; "none" keeps none.
+val path = cfg("shardfield.scores", "scores.json")
 
-val topped = fn(game:sim.State):sim.State {
-    game + {powers: held /> reduce(game.powers, fn(p, kind) { powers.grant(p, kind) })}
-}
-
-/** Runs the game from `seed` until Escape or the window closes. */
+/** Runs the game from `seed` until Escape at the title or the window closes. */
 export val play = fn(seed:num):nil {
     val load = fn():App {
         sound.load()
-        // `--shardfield.wave=3` starts later, to try what comes then.
-        {game: sim.newGame(seed, cfg("shardfield.wave", 1)), show: effects.start(seed), art: art.load()}
+        val table = if (path == "none") { [] } else { scores.load(path) }
+        // `--shardfield.wave=3` starts later, and `--shardfield.power=a,b`
+        // keeps power-ups on, to try things out.
+        val kept = split(cfg("shardfield.power", ""), ",") /> filter(fn(it) { it != "" })
+        {flow: flow.start(seed, table, cfg("shardfield.wave", 1), kept), art: art.load()}
     }
     val update = fn(app:App):App|nil {
-        if (arcade.pressed("escape")) {
-            nil
-        } else {
-            val game = sim.step(topped(app.game), input.read())
-            sound.play(game)
-            app + {game: game, show: effects.step(app.show, game)}
+        match flow.step(app.flow, input.keys()) {
+            nil => nil
+            next:flow.Flow => {
+                if (next.save && path != "none") { scores.save(path, next.table) }
+                sound.play(next.sounds)
+                app + {flow: next}
+            }
         }
     }
     val draw = fn(app:App) {
-        render.draw(app.art, app.game, app.show)
+        screens.draw(app.art, app.flow)
     }
     arcade.run(config, load, update, draw)
 }

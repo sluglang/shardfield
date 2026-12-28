@@ -113,6 +113,16 @@ val voices:list<Voice> = [
     }},
     {name: "extra", make: fn() { sweep(0.5, 500, 2000, 0.2) }},
     {name: "over", make: fn() { sweep(1.1, 440, 80, 0.5) }},
+    {name: "menu", make: fn() { sweep(0.05, 880, 990, 0.2) }},
+    // The instruments `music` plays, pitched to the note.
+    {name: "bass", make: fn() {
+        synth(0.22, fn(t, i) { math.sin(2 * math.pi * 110 * t) * 0.7 + square(2 * math.pi * 110 * t) * 0.15 })
+    }},
+    {name: "lead", make: fn() {
+        synth(0.28, fn(t, i) { math.sin(2 * math.pi * 440 * t) * 0.5 + square(2 * math.pi * 440 * t) * 0.12 })
+    }},
+    {name: "kick", make: fn() { sweep(0.12, 160, 40, 0) }},
+    {name: "hat", make: fn() { synth(0.04, fn(t, i) { noise(i, 1) * 0.5 }) }},
 ]
 
 export val names = voices /> map(fn(voice) { voice.name })
@@ -163,8 +173,8 @@ export val cues = fn(game:sim.State):list<Cue> {
     struck + thrust + warble
 }
 
-export val play = fn(game:sim.State):nil {
-    each(cues(game), fn(cue) {
+export val play = fn(wanted:list<Cue>):nil {
+    each(wanted, fn(cue) {
         arcade.effect(cue.name, {volume: cue.volume, pitch: cue.pitch})
     })
 }

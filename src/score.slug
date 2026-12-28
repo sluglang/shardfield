@@ -4,7 +4,7 @@ val math = import("slug.math")
 
 export val startingLives = 3
 // A life is given each time the score passes another of these.
-export val lifeEvery = 10000
+export val lifeEvery = 40000
 // How long after a kill the next still counts in the same combo.
 export val comboTime = 150
 

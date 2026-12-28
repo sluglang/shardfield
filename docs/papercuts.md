@@ -141,3 +141,21 @@ Would help:
   showed an example and counted both places. Worked well.
 - Heavy scene with craft, bolts and pickups: `step` 2.9 ms, effects 0.06 ms,
   draw calls 2.6 ms, 5.5 ms of 8.
+
+## 2026-12-28: `slug.math` has no `pow`, `exp` or `floor` (Slug 0.12.0)
+
+- Tried: `math.pow(2, semitones / 12)` for a note's pitch.
+- Happened: ``module `math` has no export `pow` ``. In a module imported by
+  another, the first line shown is that `art.Art` cannot be resolved, with this
+  cause at the end of a long line.
+- Instead: multiplying by the twelfth root of two once per semitone.
+- Would help: `pow`, `exp`, `log` and `floor` in `slug.math`, and the cause
+  first in the message.
+
+## 2026-12-28: `loop` has no volume (slug-arcade 0.12.0)
+
+- Tried: background music as a looped sound.
+- Happened: only `effect` takes `volume` and `pitch`; `loop` plays as made.
+- Instead: music as short instrument samples played as notes from a pure
+  sequencer, which also pauses with the game and shows in the headless log.
+- Would help: a `Mix` on `loop`.
