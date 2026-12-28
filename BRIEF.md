@@ -37,10 +37,11 @@ Those are features, not polish to leave for the end. Add ideas of your own.
 - The simulation is a pure function of the state and the input, on a fixed
   step, with a seeded random source. Rendering reads the state and never
   changes it. This is what makes the game testable.
-- The game runs on `arcade.run(config, load, update, draw)`. `update` is the
-  simulation and `draw` only reads the state. Draw with `slug.arcade`'s
-  textures, shapes and text; load textures once, in `load`. Do not build whole
-  frames of pixels in Slug.
+- The game runs on `arcade.run(config, load, update, draw)`. `update` reads
+  the keys, calls a pure `step(state, input)`, which is the simulation, and
+  plays the sounds it asks for. `draw` only reads the state. Draw with
+  `slug.arcade`'s textures, shapes and text; load textures once, in `load`. Do
+  not build whole frames of pixels in Slug.
 - Art and sound are original and made by code or small data files in the
   project.
 - Measure frame time from the first milestone, with many objects on screen.
@@ -64,9 +65,11 @@ measure it. For scale, 3000 rotating sprites a frame cost about 4 ms.
 
 - Rules are tested by stepping the simulation in Slug: collisions, splitting,
   power-up combinations, shield drain, teleport, wave progression.
-- Whole runs are tested headless: a seed and an input script give the same
-  result every time, and `arcade.drawn()` lists what a frame drew. `slug.arcade`'s documentation in `.slug/docs/` describes
-  headless input and captures.
+- Whole runs are tested headless: a seed and an input script repeat on one
+  machine. The last digits of trigonometry can differ between platforms, so
+  compare positions and angles with a small tolerance, not exactly.
+  `arcade.drawn()` lists what a frame drew. `slug.arcade`'s documentation in
+  `.slug/docs/` describes headless input and captures.
 - `slug tests/all.slug` runs everything and returns a failing status on failure.
 
 ## Milestones

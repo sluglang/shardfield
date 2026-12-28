@@ -13,7 +13,7 @@ failures before changing the environment.
 
 - Purpose and expected behavior: an original arcade game, and a test of the
   language. Read `BRIEF.md` before doing anything.
-- Supported Slug revision and runner path: release 0.11.4, `slug` on `PATH`
+- Supported Slug revision and runner path: release 0.12.0, `slug` on `PATH`
   (`~/bin/slug/bin/slug`).
 - Required clutches and platform dependencies: `slug-core`, `slug-arcade`; see
   `project.toml`. Add others with `slug add`.
