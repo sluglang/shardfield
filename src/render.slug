@@ -251,7 +251,7 @@ val world = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
     lights(assets, state)
     bosses(assets, state, show)
     each(state.shots, fn(it) {
-        val colour = if (it.bounces > 0) { 0x80ff9f } else if (it.pierce) { 0x9bf6ff } else { 0xffe66d }
+        val colour = if (state.powers.homing > 0) { 0xff7ad9 } else if (it.bounces > 0) { 0x80ff9f } else if (it.pierce) { 0x9bf6ff } else { 0xffe66d }
         glow(assets, it.x, it.y, 10, colour, 140)
         arcade.draw(assets.shot, it.x, it.y, {add: true, tint: if (colour == 0xffe66d) { 0xffffff } else { colour }})
     })

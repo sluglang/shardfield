@@ -244,6 +244,11 @@ val pickupTextures = fn():map<str, arcade.Texture> {
             ["a.........b", ".a.......bb", "..a.....b.b", "...a...b...", "....a.b....", ".....a.....", "ccccccccccc"],
             {a: 0x80ff9f, b: 0x80ff9f, c: 0xffffff},
         ),
+        // A sight closing on its mark.
+        homing: arcade.picture(
+            [".....a.....", "...aaaaa...", "..a..a..a..", "aaaa.b.aaaa", "..a..a..a..", "...aaaaa...", ".....a....."],
+            {a: 0xff7ad9, b: 0xffffff},
+        ),
         // A blade, bowed forward.
         dozer: arcade.picture(
             ["...aaaaa...", ".aaaaaaaaa.", "aaa.....aaa", "a.........a", "....bbb....", "....bbb....", "....bbb...."],

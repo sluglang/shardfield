@@ -42,6 +42,13 @@ export val dozerArc = 1.2
 // shot cannot pass through one between two steps.
 export val shotSpeed = 7
 export val shotLife = 55
+// A homing shot seeks what is this near and this far off its course, and turns
+// no faster than this: a near miss bends in, but there is no turning back.
+export val seekRange = 150
+export val seekArc = 1.2
+export val seekTurn = 0.1
+// Lightning only leans to what is nearly ahead.
+export val leanArc = 0.5
 export val safeTime = 120
 // The breather between a cleared field and the next.
 export val lullTime = 150
@@ -253,6 +260,61 @@ val drift = fn(rock:Rock):Rock {
         x: wrap(rock.x + rock.vx, width), y: wrap(rock.y + rock.vy, height),
         angle: rock.angle + rock.spin,
     }
+}
+
+/** Something that can be sought. */
+type Prey = {| id: num, x: num, y: num |}
+
+val prey = fn(rocks:list<Rock>, ufos:list<ufo.Ufo>):list<Prey> {
+    (rocks /> map(fn(it) { {id: it.id, x: it.x, y: it.y} })) +
+        (ufos /> map(fn(it) { {id: it.id, x: it.x, y: it.y} }))
+}
+
+/** Where to look from, which way, how far and how wide, and what to pass over. */
+type Look = {| x: num, y: num, heading: num, range: num, arc: num, skip: num |}
+
+/**
+ * How far to turn, in radians, to face the nearest thing in sight, or nil for
+ * none. A loop written out, as `firstHit` is.
+ */
+val seek = fn(all:list<Prey>, look:Look, i:num, far:num, turn:num|nil):num|nil {
+    if (i == len(all)) {
+        turn
+    } else {
+        val it = all[i]
+        if (it.id != look.skip && touching(look.x, look.y, it.x, it.y, far)) {
+            val off = space.toward(look.x, look.y, it.x, it.y) - look.heading
+            val bend = math.atan2(math.sin(off), math.cos(off))
+            if (math.abs(bend) <= look.arc) {
+                val near = math.hypot(apart(look.x, it.x, width), apart(look.y, it.y, height))
+                recur(all, look, i + 1, near, bend)
+            } else {
+                recur(all, look, i + 1, far, turn)
+            }
+        } else {
+            recur(all, look, i + 1, far, turn)
+        }
+    }
+}
+
+/** `shot` bent toward whatever is ahead of it, at the same speed. */
+val home = fn(shot:Shot, all:list<Prey>):Shot {
+    val heading = math.atan2(shot.vy, shot.vx)
+    val look = {x: shot.x, y: shot.y, heading: heading, range: seekRange, arc: seekArc, skip: shot.last}
+    match seek(all, look, 0, seekRange, nil) {
+        nil => shot
+        bend:num => {
+            val angle = heading + math.max(0 - seekTurn, math.min(seekTurn, bend))
+            val speed = math.hypot(shot.vx, shot.vy)
+            shot + {vx: math.cos(angle) * speed, vy: math.sin(angle) * speed}
+        }
+    }
+}
+
+/** The way a beam goes: `angle`, or leaning to something nearly ahead. */
+val lean = fn(all:list<Prey>, ship:Ship, angle:num):num {
+    val look = {x: ship.x, y: ship.y, heading: angle, range: beamRange, arc: leanArc, skip: 0}
+    angle + (seek(all, look, 0, beamRange, nil) ?? 0)
 }
 
 val shipEvent = fn(kind:str, ship:Ship):Event {
@@ -632,7 +694,13 @@ export val step = fn(state:State, asking:Input):State {
         (if (jumping) { [shipEvent("vanish", steered), shipEvent("arrive", ship)] } else { [] }) +
         (if (asked && !jumping) { [shipEvent("denied", ship)] } else { [] })
 
-    val flying = state.shots /> map(fly) /> filter(fn(shot) { shot.life > 0 })
+    val quarry = if (stats.homing) { prey(state.rocks, state.ufos) } else { [] }
+    val steering = if (stats.homing) {
+        state.shots /> map(fn(it:Shot):Shot { home(it, quarry) })
+    } else {
+        state.shots
+    }
+    val flying = steering /> map(fly) /> filter(fn(shot) { shot.life > 0 })
     val aimed = if (stats.shots == 3) { [0 - fan, 0, fan] } else { [0] }
     val shots = if (shooting) {
         flying + (aimed /> map(fn(turned:num) { muzzle(ship, turned, stats) }))
@@ -655,7 +723,10 @@ export val step = fn(state:State, asking:Input):State {
     }
     val shot:Both = {hits: hits, sky: hits.shots /> reduce(sky, fn(acc, it) { shootDown(rng, acc, it) })}
     val zapped = if (firing && stats.lightning) {
-        aimed /> reduce(shot, fn(so, turned:num) { beam(rng, so, ship, ship.angle + turned, stats) })
+        aimed /> reduce(shot, fn(so, turned:num) {
+            val angle = ship.angle + turned
+            beam(rng, so, ship, if (stats.homing) { lean(quarry, ship, angle) } else { angle }, stats)
+        })
     } else {
         shot
     }

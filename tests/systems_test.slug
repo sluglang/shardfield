@@ -319,3 +319,39 @@ export val manyBeamsMakeOneSound = fn() {
     val after = sim.step(with(["lightning", "spread"]) + {rocks: rocks}, firing)
     test.assertEqual(len(sound.cues(after) /> filter(fn(cue) { cue.name == "zap" })), 1)
 }
+
+// A rock a little to the right of the ship's line of fire, which points up.
+val aside = still(1, "iron", 2, 350, 90)
+
+@test
+export val aHomingShotBendsToAMiss = fn() {
+    val missed = steps(world() + {rocks: [aside, bystander]}, firing, 1)
+    test.assertEqual(steps(missed, sim.idle, 30).rocks[0].hp, 3)
+    val homed = sim.step(with(["homing"]) + {rocks: [aside, bystander]}, firing)
+    test.assertEqual(steps(homed, sim.idle, 30).rocks[0].hp, 2)
+}
+
+@test
+export val homingDoesNotTurnBack = fn() {
+    val behind = still(1, "iron", 2, 320, 260)
+    val fired = sim.step(with(["homing"]) + {rocks: [behind, bystander]}, firing)
+    val later = steps(fired, sim.idle, 5)
+    test.assertNear(later.shots[0].vx, 0, 0.001)
+    test.assertTrue(later.shots[0].vy < 0)
+}
+
+@test
+export val homingSeeksAcrossAnEdge = fn() {
+    val rock = still(1, "iron", 2, 20, 80)
+    val shot = {x: 620, y: 100, vx: 7, vy: 0, life: 30, pierce: false, last: 0, bounces: 0}
+    val after = sim.step(with(["homing"]) + {rocks: [rock, bystander], shots: [shot]}, sim.idle)
+    test.assertTrue(after.shots[0].vy < 0, "it turns up toward the rock past the right edge")
+    test.assertNear(math.hypot(after.shots[0].vx, after.shots[0].vy), 7, 0.001)
+}
+
+@test
+export val homingLightningLeans = fn() {
+    val rocks = [still(1, "iron", 2, 345, 90), bystander]
+    test.assertEqual(sim.step(with(["lightning"]) + {rocks: rocks}, firing).rocks[0].hp, 3)
+    test.assertEqual(sim.step(with(["lightning", "homing"]) + {rocks: rocks}, firing).rocks[0].hp, 2)
+}
