@@ -161,6 +161,49 @@ val lights = fn(assets:art.Art, state:sim.State):nil {
     }
 }
 
+/** Jagged lines along each arc, shaken afresh every step. */
+val lightning = fn(show:effects.Effects):nil {
+    each(show.arcs, fn(it) {
+        val alpha = int(255 * effects.left(it.born, it.life, show.tick))
+        val long = math.hypot(it.dx, it.dy)
+        if (long > 0) {
+            val acrossX = 0 - it.dy / long
+            val acrossY = it.dx / long
+            val pieces = 7
+            val point = fn(i:num):[num, num] {
+                // Both ends stay put.
+                val off = if (i == 0 || i == pieces) { 0 } else { 6 * math.sin(i * 12.7 + show.tick * 5.3 + it.x) }
+                [it.x + it.dx * i / pieces + acrossX * off, it.y + it.dy * i / pieces + acrossY * off]
+            }
+            each(range(pieces), fn(i:num) {
+                val [x1, y1] = point(i)
+                val [x2, y2] = point(i + 1)
+                arcade.line(x1, y1, x2, y2, 0x3a86c8, {alpha: alpha, add: true, thickness: 4})
+                arcade.line(x1, y1, x2, y2, 0xe0f4ff, {alpha: alpha, add: true, thickness: 1.5})
+            })
+        }
+    })
+}
+
+/** The dozer: a bright arc ahead of the nose. */
+val blade = fn(assets:art.Art, it:sim.Ship, left:num, tick:num):nil {
+    // Blinks as it is about to run out.
+    if (left > 120 || (left > 0 && tick % 16 < 10)) {
+        val pieces = 8
+        val point = fn(i:num):[num, num] {
+            val angle = it.angle - sim.dozerArc + 2 * sim.dozerArc * i / pieces
+            [it.x + math.cos(angle) * sim.dozerRadius, it.y + math.sin(angle) * sim.dozerRadius]
+        }
+        each(range(pieces), fn(i:num) {
+            val [x1, y1] = point(i)
+            val [x2, y2] = point(i + 1)
+            arcade.line(x1, y1, x2, y2, 0xff9f1c, {add: true, thickness: 3})
+        })
+        val [x, y] = point(pieces / 2)
+        glow(assets, x, y, 20, 0xff9f1c, 120)
+    }
+}
+
 val world = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
     stars(show)
     emberLight(assets, state.rocks)
@@ -171,15 +214,17 @@ val world = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
     hitFlashes(assets, state.rocks, show)
     lights(assets, state)
     each(state.shots, fn(it) {
-        val colour = if (it.pierce) { 0x9bf6ff } else { 0xffe66d }
+        val colour = if (it.bounces > 0) { 0x80ff9f } else if (it.pierce) { 0x9bf6ff } else { 0xffe66d }
         glow(assets, it.x, it.y, 10, colour, 140)
-        arcade.draw(assets.shot, it.x, it.y, {add: true, tint: if (it.pierce) { colour } else { 0xffffff }})
+        arcade.draw(assets.shot, it.x, it.y, {add: true, tint: if (colour == 0xffe66d) { 0xffffff } else { colour }})
     })
     sparks(show)
     each(show.flashes, fn(it) {
         val strength = effects.left(it.born, it.life, show.tick)
         glow(assets, it.x, it.y, it.radius * (1.6 - strength * 0.6), it.colour, 190 * strength)
     })
+    lightning(show)
+    blade(assets, state.ship, state.powers.dozer, state.tick)
     ship(assets, state.ship, state.tick)
 }
 

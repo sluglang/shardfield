@@ -7,10 +7,20 @@ val sound = import("sound")
 val art = import("art")
 val render = import("render")
 val effects = import("effects")
+val powers = import("powers")
+val {reduce} = import("slug.std")
+val {split} = import("slug.string")
 
 export val config = {width: sim.width, height: sim.height, title: "Shardfield", scale: 2}
 
 type App = {| game: sim.State, show: effects.Effects, art: art.Art |}
+
+// `--shardfield.power=dozer,bounce` keeps those running, to try them out.
+val held = split(cfg("shardfield.power", ""), ",")
+
+val topped = fn(game:sim.State):sim.State {
+    game + {powers: held /> reduce(game.powers, fn(p, kind) { powers.grant(p, kind) })}
+}
 
 /** Runs the game from `seed` until Escape or the window closes. */
 export val play = fn(seed:num):nil {
@@ -23,7 +33,7 @@ export val play = fn(seed:num):nil {
         if (arcade.pressed("escape")) {
             nil
         } else {
-            val game = sim.step(app.game, input.read())
+            val game = sim.step(topped(app.game), input.read())
             sound.play(game)
             app + {game: game, show: effects.step(app.show, game)}
         }

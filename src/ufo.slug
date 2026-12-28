@@ -16,7 +16,7 @@ export val kinds:map<str, Traits> = {
     // Keeps its distance and shoots where you will be.
     gunner: {radius: 10, hp: 3, speed: 0.8, turn: 0, fireEvery: 120, boltSpeed: 3.5, life: 1500},
     // Comes after you, but cannot turn sharply.
-    hunter: {radius: 9, hp: 2, speed: 2.2, turn: 0.035, fireEvery: 150, boltSpeed: 3, life: 2400},
+    hunter: {radius: 9, hp: 2, speed: 1.6, turn: 0.028, fireEvery: 150, boltSpeed: 3, life: 2400},
 }
 
 export type Ufo = {|

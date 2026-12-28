@@ -37,7 +37,7 @@ val craftAt = fn(kind:str, x:num, y:num):ufo.Ufo {
 }
 
 val shotAt = fn(x:num, y:num, pierce:bool):sim.Shot {
-    {x: x, y: y, vx: 0, vy: 0, life: 10, pierce: pierce, last: 0}
+    {x: x, y: y, vx: 0, vy: 0, life: 10, pierce: pierce, last: 0, bounces: 0}
 }
 
 @test
@@ -216,7 +216,7 @@ export val aLaterStartHasCraftSooner = fn() {
 export val everyEventHasASound = fn() {
     val kinds = [
         "fire", "crack", "break", "crash", "wave", "shield", "bump", "block", "vanish",
-        "arrive", "denied", "drop", "powerup", "ufo", "bolt", "hit", "boom",
+        "arrive", "denied", "drop", "powerup", "ufo", "bolt", "hit", "boom", "zap", "ricochet",
     ]
     val events = kinds /> map(fn(kind:str):sim.Event {
         {kind: kind, x: 0, y: 0, vx: 0, vy: 0, angle: 0, size: 2, id: 0, what: ""}
@@ -226,4 +226,78 @@ export val everyEventHasASound = fn() {
     test.assertEqual(len(cues), len(kinds) + 2)
     test.assertTrue(all(cues, fn(cue) { contains(sound.names, cue.name) }))
     test.assertTrue(len(sound.names) <= 32)
+}
+
+// The ship at the start faces up, from the middle of the field.
+val ahead = fn(distance:num, id:num, kind:str, size:num):sim.Rock {
+    still(id, kind, size, 320, 180 - distance)
+}
+
+val idsOf = fn(state:sim.State):list<num> {
+    state.rocks /> map(fn(it) { it.id })
+}
+
+@test
+export val lightningStrikesTheFirstThingInRange = fn() {
+    val rocks = [ahead(60, 1, "iron", 2), ahead(110, 2, "iron", 2), bystander]
+    val after = sim.step(with(["lightning"]) + {rocks: rocks}, firing)
+    test.assertEqual(len(after.shots), 0)
+    test.assertEqual(after.rocks /> map(fn(it) { it.hp }), [2, 3, 1])
+    test.assertTrue(contains(kindsOf(after), "zap"))
+}
+
+@test
+export val lightningFallsShort = fn() {
+    val rocks = [ahead(175, 1, "iron", 2), bystander]
+    val after = sim.step(with(["lightning"]) + {rocks: rocks}, firing)
+    test.assertEqual(after.rocks[0].hp, 3)
+}
+
+@test
+export val piercingLightningHitsTheWholeLine = fn() {
+    val rocks = [ahead(60, 1, "iron", 2), ahead(110, 2, "iron", 2), bystander]
+    val after = sim.step(with(["lightning", "pierce"]) + {rocks: rocks}, firing)
+    test.assertEqual(after.rocks /> map(fn(it) { it.hp }), [2, 2, 1])
+}
+
+@test
+export val bouncingLightningLeapsAside = fn() {
+    val rocks = [ahead(60, 1, "iron", 2), still(2, "iron", 2, 380, 120), bystander]
+    val after = sim.step(with(["lightning", "bounce"]) + {rocks: rocks}, firing)
+    test.assertEqual(after.rocks /> map(fn(it) { it.hp }), [2, 2, 1])
+    test.assertEqual(len(kindsOf(after) /> filter(fn(kind) { kind == "zap" })), 2)
+}
+
+@test
+export val aBouncingShotComesBack = fn() {
+    val rock = still(1, "iron", 2, 200, 100)
+    val shot = {x: 182, y: 100, vx: 7, vy: 0, life: 30, pierce: false, last: 0, bounces: 3}
+    val after = sim.step(world() + {rocks: [rock, bystander], shots: [shot]}, sim.idle)
+    test.assertEqual(after.rocks[0].hp, 2)
+    test.assertNear(after.shots[0].vx, -7, 0.001)
+    test.assertEqual(after.shots[0].bounces, 2)
+    test.assertTrue(contains(kindsOf(after), "ricochet"))
+}
+
+@test
+export val theDozerDestroysWhatIsAhead = fn() {
+    val rocks = [ahead(30, 1, "iron", 3), bystander]
+    val after = sim.step(with(["dozer"]) + {rocks: rocks}, sim.idle)
+    test.assertEqual(idsOf(after), [99])
+    test.assertEqual(after.crashes, 0)
+}
+
+@test
+export val theDozerLeavesTheBackOpen = fn() {
+    val rocks = [ahead(-20, 1, "slate", 2), bystander]
+    val after = sim.step(with(["dozer"]) + {rocks: rocks}, sim.idle)
+    test.assertEqual(after.crashes, 1)
+}
+
+@test
+export val theDozerStopsBoltsFromAhead = fn() {
+    val bolt = {x: 320, y: 165, vx: 0, vy: 1, life: 20}
+    val after = sim.step(with(["dozer"]) + {bolts: [bolt]}, sim.idle)
+    test.assertEqual(after.crashes, 0)
+    test.assertEqual(len(after.bolts), 0)
 }

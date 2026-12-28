@@ -23,7 +23,7 @@ export val state = fn():sim.State {
         bolts: range(8) /> map(fn(i) { {x: 440 + i * 8, y: 300, vx: 0, vy: 0, life: 50} }),
         pickups: range(3) /> map(fn(i) { {id: 910 + i, kind: "spread", x: 560, y: 40 + i * 60, vx: 0, vy: 0, life: 500} }),
         rocks: range(300) /> map(fn(i) { rock(i) }),
-        shots: range(40) /> map(fn(i) { {x: i * 16, y: 320, vx: 7, vy: 0, life: 50, pierce: false, last: 0} }),
+        shots: range(40) /> map(fn(i) { {x: i * 16, y: 320, vx: 7, vy: 0, life: 50, pierce: false, last: 0, bounces: 0} }),
     }
 }
 
@@ -37,7 +37,7 @@ export val mixed = fn():sim.State {
     base + {
         rocks: range(300) /> map(fn(i) { rock(i) + {x: 40 + (i * 37) % 360, y: (i * 13) % sim.height} }),
         shots: range(40) /> map(fn(i) {
-            {x: 480 + (i * 3) % 120, y: (i * 9) % sim.height, vx: 0, vy: 0, life: 50, pierce: false, last: 0}
+            {x: 480 + (i * 3) % 120, y: (i * 9) % sim.height, vx: 0, vy: 0, life: 50, pierce: false, last: 0, bounces: 0}
         }),
     }
 }

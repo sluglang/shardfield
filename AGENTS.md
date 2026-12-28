@@ -37,7 +37,8 @@ failures before changing the environment.
 - Timing: `slug bench/step.slug` (headless) and `slug bench/draw.slug` (opens a
   window for a few seconds).
 - Required configuration and sample values: none. `--shardfield.wave=N` starts
-  at a later wave, for trying things.
+  at a later wave, and `--shardfield.power=a,b` keeps power-ups on, for trying
+  things.
 - Language and tooling problems go in `docs/papercuts.md`.
 
 ## Working rules

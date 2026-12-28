@@ -5,14 +5,20 @@ val math = import("slug.math")
 
 export val duration = 600
 
-export val kinds = ["spread", "rapid", "pierce", "boost", "dynamo"]
+export val kinds = ["spread", "rapid", "pierce", "boost", "dynamo", "lightning", "bounce", "dozer"]
 
-export type Powers = {| spread: num, rapid: num, pierce: num, boost: num, dynamo: num |}
+export type Powers = {|
+    spread: num, rapid: num, pierce: num, boost: num, dynamo: num,
+    lightning: num, bounce: num, dozer: num
+|}
 
-export val none:Powers = {spread: 0, rapid: 0, pierce: 0, boost: 0, dynamo: 0}
+export val none:Powers = {
+    spread: 0, rapid: 0, pierce: 0, boost: 0, dynamo: 0, lightning: 0, bounce: 0, dozer: 0,
+}
 
 export type Stats = {|
     fireDelay: num, shots: num, pierce: bool,
+    lightning: bool, bounces: num, dozer: bool,
     thrust: num, turn: num, maxSpeed: num,
     drain: num, recharge: num
 |}
@@ -24,6 +30,9 @@ export val stats = fn(p:Powers):Stats {
         fireDelay: if (p.rapid > 0) { 5 } else { 10 },
         shots: if (p.spread > 0) { 3 } else { 1 },
         pierce: p.pierce > 0,
+        lightning: p.lightning > 0,
+        bounces: if (p.bounce > 0) { 3 } else { 0 },
+        dozer: p.dozer > 0,
         thrust: if (boosted) { 0.2 } else { 0.12 },
         turn: if (boosted) { 0.11 } else { 0.08 },
         maxSpeed: if (boosted) { 7 } else { 5 },
@@ -40,6 +49,9 @@ export val grant = fn(p:Powers, kind:str):Powers {
         "pierce" => p + {pierce: duration}
         "boost" => p + {boost: duration}
         "dynamo" => p + {dynamo: duration}
+        "lightning" => p + {lightning: duration}
+        "bounce" => p + {bounce: duration}
+        "dozer" => p + {dozer: duration}
         _ => p
     }
 }
@@ -48,7 +60,8 @@ export val tick = fn(p:Powers):Powers {
     {
         spread: math.max(p.spread - 1, 0), rapid: math.max(p.rapid - 1, 0),
         pierce: math.max(p.pierce - 1, 0), boost: math.max(p.boost - 1, 0),
-        dynamo: math.max(p.dynamo - 1, 0),
+        dynamo: math.max(p.dynamo - 1, 0), lightning: math.max(p.lightning - 1, 0),
+        bounce: math.max(p.bounce - 1, 0), dozer: math.max(p.dozer - 1, 0),
     }
 }
 
@@ -60,6 +73,9 @@ export val remaining = fn(p:Powers, kind:str):num {
         "pierce" => p.pierce
         "boost" => p.boost
         "dynamo" => p.dynamo
+        "lightning" => p.lightning
+        "bounce" => p.bounce
+        "dozer" => p.dozer
         _ => 0
     }
 }

@@ -25,13 +25,16 @@ export type Flash = {|
     x: num, y: num, born: num, life: num, radius: num, colour: num, id: num
 |}
 
+/** A stretch of lightning: from (`x`, `y`), (`dx`, `dy`) further on. */
+export type Arc = {| x: num, y: num, dx: num, dy: num, born: num, life: num |}
+
 export type Effects = {|
     tick: num, rng: num, shake: num, driftX: num, driftY: num,
-    particles: list<Particle>, flashes: list<Flash>
+    particles: list<Particle>, flashes: list<Flash>, arcs: list<Arc>
 |}
 
 export val start = fn(seed:num):Effects {
-    {tick: 0, rng: seed, shake: 0, driftX: 0, driftY: 0, particles: [], flashes: []}
+    {tick: 0, rng: seed, shake: 0, driftX: 0, driftY: 0, particles: [], flashes: [], arcs: []}
 }
 
 /** Where a particle is at `tick`: it slows to a stop as its life ends. */
@@ -72,7 +75,7 @@ val debris:map<str, list<num>> = {
 }
 
 type Burst = {|
-    particles: list<Particle>, flashes: list<Flash>, shake: num
+    particles: list<Particle>, flashes: list<Flash>, arcs: list<Arc>, shake: num
 |}
 
 val burst = fn(rng:random.Generator, tick:num, so:Burst, event:sim.Event):Burst {
@@ -114,6 +117,11 @@ val burst = fn(rng:random.Generator, tick:num, so:Burst, event:sim.Event):Burst 
             flashes: so.flashes :+ flash(60, 24, 0x88ccff, 0),
             shake: maxShake,
         }
+        "zap" => so + {
+            arcs: so.arcs :+ {x: event.x, y: event.y, dx: event.vx, dy: event.vy, born: tick, life: 7},
+            flashes: so.flashes :+ (flash(14, 7, 0x88ccff, 0) + {x: event.x + event.vx, y: event.y + event.vy}),
+        }
+        "ricochet" => so + {flashes: so.flashes :+ flash(10, 6, 0x80ff9f, 0)}
         "shield" => so + {flashes: so.flashes :+ flash(22, 10, 0x36f1cd, 0)}
         "bump", "block" => so + {
             particles: so.particles + spray(rng, tick, around + {
@@ -168,6 +176,7 @@ export val step = fn(effects:Effects, game:sim.State):Effects {
     val old:Burst = {
         particles: effects.particles /> filter(fn(it) { tick - it.born < it.life }),
         flashes: effects.flashes /> filter(fn(it) { tick - it.born < it.life }),
+        arcs: effects.arcs /> filter(fn(it) { tick - it.born < it.life }),
         shake: if (calmed < 0.3) { 0 } else { calmed },
     }
     val after = game.events /> reduce(old, fn(so, event) { burst(rng, tick, so, event) })
@@ -184,6 +193,6 @@ export val step = fn(effects:Effects, game:sim.State):Effects {
     {
         tick: tick, rng: rng.state(), shake: after.shake,
         driftX: effects.driftX + ship.vx, driftY: effects.driftY + ship.vy,
-        particles: capped(after.particles + exhaust), flashes: after.flashes,
+        particles: capped(after.particles + exhaust), flashes: after.flashes, arcs: after.arcs,
     }
 }

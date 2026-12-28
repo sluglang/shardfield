@@ -18,7 +18,7 @@ val world = fn(rocks:list<sim.Rock>):sim.State {
 }
 
 val shot = fn(x:num, y:num):sim.Shot {
-    {x: x, y: y, vx: 0, vy: 0, life: 10, pierce: false, last: 0}
+    {x: x, y: y, vx: 0, vy: 0, life: 10, pierce: false, last: 0, bounces: 0}
 }
 
 val steps = fn(state:sim.State, input:sim.Input, count:num):sim.State {
