@@ -6,7 +6,7 @@ val effects = import("effects")
 val crowd = import("crowd")
 
 val main = fn() {
-    val state = crowd.state()
+    val state = crowd.mixed()
     val count = 300
     val began = time.monotonicMs()
     val last = range(count) /> reduce(state, fn(previous, i) { sim.step(state, sim.idle) })

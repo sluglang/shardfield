@@ -80,22 +80,32 @@ See BRIEF.md for what to record.
 
 ## 2026-12-28: tuning `step` with `slug profile` (Slug 0.12.0)
 
-Heavy scene (300 rocks, 40 shots), `slug bench/step.slug`:
+Heavy scene (300 rocks, 40 shots), `slug bench/step.slug`. Each row includes
+the ones above it; typical of three runs.
 
 | Change | ms a step |
 |---|---|
-| start | 4.4 |
-| distance by compare and subtract instead of two `%` an axis; reject on `dy` | 3.0 |
-| own index loop instead of `slug.std.find` (which matches `[h, ...t]`) | 2.6 |
-| radius by comparison instead of a map lookup | 2.4 |
+| start | 4.5 |
+| distance by compare and subtract instead of two `%` an axis; reject on `dy` | 3.1 |
+| own index loop in place of `slug.std.find`, still calling a closure | 3.2 |
+| the test written into the loop, no closure | 2.8 |
+| radius by comparison instead of a map lookup | 2.5 |
 
-With `SLUG_NATIVE=off` the tuned step takes 4.4 ms.
+So `find`'s matching of `[h, ...t]` cost nothing measurable; the closure call
+per element did. With `SLUG_NATIVE=off` the tuned step takes 4.4 ms (measured
+on the earlier scene).
+
+The first benchmark scene kept every shot in a band with no rocks, so the new
+`dy` test ruled out every pair at once and flattered the result. These figures
+are from a scene that does not.
 
 Worked well:
 - No setup: `slug profile program.slug` worked first time, and its summary alone
   showed where to look. Own time by function and line was accurate enough that
   the first change paid off.
 - `go tool pprof` reads the file; the `state` tag split is useful.
+- Profiling barely slows the program: the first step took 4.41 ms profiled and
+  4.34 ms plain, each measured once.
 
 Would help:
 - `arcade.frameRaw` waiting for the next frame counts as busy `host` time (63%
@@ -107,7 +117,8 @@ Would help:
   documentation says reasons are listed.
 - "13234 left early" and "calls to functions without native code" do not say
   whether to do anything about them.
-- The documentation is only linked, on GitHub; `.slug/docs/` has one table row.
+- Searching the docs (`slug docs mcp`) for "profiler" found no page. The guide
+  is only linked, on GitHub; `.slug/docs/` has one table row in `cli.md`.
 
 ## 2026-12-28: piping output into `head` raises an error
 

@@ -1,5 +1,5 @@
-// A crowded state for timing: 300 rocks and 40 shots. The shots are kept clear
-// of the rocks, so each one is tested against all of them, the worst case.
+// Crowded states for timing: 300 rocks and 40 shots. No shot touches a rock, so
+// each one is tested against all of them.
 val {map, range} = import("slug.std")
 val sim = import("sim")
 val effects = import("effects")
@@ -18,6 +18,21 @@ export val state = fn():sim.State {
         nextId: 1000,
         rocks: range(300) /> map(fn(i) { rock(i) }),
         shots: range(40) /> map(fn(i) { {x: i * 16, y: 320, vx: 7, vy: 0, life: 50} }),
+    }
+}
+
+/**
+ * For timing the step. Rocks are on the left and shots on the right, at the same
+ * heights, so that many pairs need both distances before they are ruled out.
+ * In `state`, which draws well, one distance settles every pair.
+ */
+export val mixed = fn():sim.State {
+    val base = state()
+    base + {
+        rocks: range(300) /> map(fn(i) { rock(i) + {x: 40 + (i * 37) % 360, y: (i * 13) % sim.height} }),
+        shots: range(40) /> map(fn(i) {
+            {x: 480 + (i * 3) % 120, y: (i * 9) % sim.height, vx: 0, vy: 0, life: 50}
+        }),
     }
 }
 

@@ -223,7 +223,8 @@ val pieces = fn(rng:random.Generator, rock:Rock, nextId:num):list<Rock> {
     }
 }
 
-// An index, where `slug.std.find` takes the list apart, which costs more.
+// Written out, as this runs for every pair: `slug.std.find` would call a
+// closure for each rock, which costs more.
 val firstHit = fn(rocks:list<Rock>, shot:Shot, i:num):Rock|nil {
     if (i == len(rocks)) {
         nil
