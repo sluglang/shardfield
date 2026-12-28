@@ -1,0 +1,159 @@
+// What is only for show: particles, flashes, screen shake and how far the
+// stars have drifted. A pure step after the simulation's, with its own random
+// numbers, so it never changes how the game plays.
+
+val {filter, map, range, reduce} = import("slug.std")
+val math = import("slug.math")
+val random = import("slug.random")
+val sim = import("sim")
+
+export val limit = 400
+export val maxShake = 6
+val decay = 0.85
+
+/**
+ * A spark, kept as it was born: where it is now follows from its age, so a
+ * step only has to drop the old ones.
+ */
+export type Particle = {|
+    x: num, y: num, vx: num, vy: num, born: num, life: num,
+    colour: num, size: num
+|}
+
+/** A burst of light; `id` is the rock that flashes with it, or 0. */
+export type Flash = {|
+    x: num, y: num, born: num, life: num, radius: num, colour: num, id: num
+|}
+
+export type Effects = {|
+    tick: num, rng: num, shake: num, driftX: num, driftY: num,
+    particles: list<Particle>, flashes: list<Flash>
+|}
+
+export val start = fn(seed:num):Effects {
+    {tick: 0, rng: seed, shake: 0, driftX: 0, driftY: 0, particles: [], flashes: []}
+}
+
+/** Where a particle is at `tick`: it slows to a stop as its life ends. */
+export val place = fn(it:Particle, tick:num):[num, num] {
+    val age = tick - it.born
+    val travelled = age * (1 - age / (2 * it.life))
+    [it.x + it.vx * travelled, it.y + it.vy * travelled]
+}
+
+/** How much of a particle's or flash's life is left, from 1 down to 0. */
+export val left = fn(born:num, life:num, tick:num):num {
+    math.max(0, 1 - (tick - born) / life)
+}
+
+/** Sparks thrown from (`x`, `y`) within `arc` radians of `heading`. */
+type Spray = {|
+    x: num, y: num, vx: num, vy: num, heading: num, arc: num,
+    count: num, speed: num, life: num, size: num, colours: list<num>
+|}
+
+val spray = fn(rng:random.Generator, tick:num, it:Spray):list<Particle> {
+    range(it.count) /> map(fn(i) {
+        val angle = it.heading + (rng.float() - 0.5) * it.arc
+        val speed = it.speed * (0.3 + 0.7 * rng.float())
+        {
+            x: it.x, y: it.y,
+            vx: it.vx + math.cos(angle) * speed, vy: it.vy + math.sin(angle) * speed,
+            born: tick, life: int(it.life * (0.5 + 0.5 * rng.float())),
+            colour: rng.pick(it.colours), size: it.size,
+        }
+    })
+}
+
+val debris:map<str, list<num>> = {
+    slate: [0xc4d4f0, 0x7c8ca8, 0x56657f],
+    ember: [0xffd166, 0xff7b39, 0xd1495b],
+    iron: [0xe0b8ff, 0x9670b8, 0x664a80],
+}
+
+type Burst = {|
+    particles: list<Particle>, flashes: list<Flash>, shake: num
+|}
+
+val burst = fn(rng:random.Generator, tick:num, so:Burst, event:sim.Event):Burst {
+    val around = {
+        x: event.x, y: event.y, vx: event.vx * 0.5, vy: event.vy * 0.5,
+        heading: 0, arc: 2 * math.pi,
+    }
+    val colours = debris[event.rock] ?? [0xffffff]
+    val flash = fn(radius:num, life:num, colour:num, id:num):Flash {
+        {x: event.x, y: event.y, born: tick, life: life, radius: radius, colour: colour, id: id}
+    }
+    match event.kind {
+        "fire" => so + {
+            flashes: so.flashes :+ (flash(10, 6, 0xffe66d, 0) + {
+                x: event.x + math.cos(event.angle) * 10,
+                y: event.y + math.sin(event.angle) * 10,
+            }),
+        }
+        "crack" => so + {
+            particles: so.particles + spray(rng, tick, around + {
+                count: 8, speed: 2.5, life: 20, size: 2, colours: colours,
+            }),
+            flashes: so.flashes :+ flash(sim.radiusOf(event.size), 8, 0xffffff, event.id),
+            shake: math.max(so.shake, 1),
+        }
+        "break" => so + {
+            particles: so.particles + spray(rng, tick, around + {
+                count: 10 * event.size, speed: 1.2 + event.size * 0.6,
+                life: 30 + 6 * event.size, size: 2, colours: colours,
+            }),
+            flashes: so.flashes :+ flash(sim.radiusOf(event.size) * 2, 14, colours[0] ?? 0xffffff, 0),
+            shake: math.max(so.shake, if (event.size == 3) { 3.5 } else if (event.size == 2) { 2 } else { 0 }),
+        }
+        "crash" => so + {
+            particles: so.particles + spray(rng, tick, around + {
+                count: 70, speed: 4, life: 60, size: 2,
+                colours: [0xffffff, 0x36f1cd, 0x3a86c8, 0xff9f1c],
+            }),
+            flashes: so.flashes :+ flash(60, 24, 0x88ccff, 0),
+            shake: maxShake,
+        }
+        "wave" => so + {
+            particles: so.particles + spray(rng, tick, around + {
+                count: 48, speed: 5, life: 45, size: 2, colours: [0x36f1cd, 0xffe66d],
+            }),
+        }
+        _ => so
+    }
+}
+
+/** The newest `limit` particles. */
+val capped = fn(particles:list<Particle>):list<Particle> {
+    val spare = len(particles) - limit
+    if (spare > 0) { particles[spare:] } else { particles }
+}
+
+/** The effects after the step that left the simulation at `game`. */
+export val step = fn(effects:Effects, game:sim.State):Effects {
+    val rng = random.generator(effects.rng)
+    val tick = effects.tick + 1
+    val ship = game.ship
+    val calmed = effects.shake * decay
+    val old:Burst = {
+        particles: effects.particles /> filter(fn(it) { tick - it.born < it.life }),
+        flashes: effects.flashes /> filter(fn(it) { tick - it.born < it.life }),
+        shake: if (calmed < 0.3) { 0 } else { calmed },
+    }
+    val after = game.events /> reduce(old, fn(so, event) { burst(rng, tick, so, event) })
+    val exhaust = if (ship.thrusting) {
+        spray(rng, tick, {
+            x: ship.x - math.cos(ship.angle) * 9, y: ship.y - math.sin(ship.angle) * 9,
+            vx: ship.vx, vy: ship.vy, heading: ship.angle + math.pi, arc: 0.6,
+            count: 2, speed: 2.2, life: 22, size: 2,
+            colours: [0xffe66d, 0xff9f1c, 0xd1495b],
+        })
+    } else {
+        []
+    }
+    {
+        tick: tick, rng: rng.state(), shake: after.shake,
+        driftX: effects.driftX + ship.vx, driftY: effects.driftY + ship.vy,
+        particles: capped(after.particles + exhaust), flashes: after.flashes,
+    }
+}

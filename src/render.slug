@@ -1,28 +1,84 @@
-// Draws a state. It reads the state and never changes it.
+// Draws a state and its effects. It reads them and never changes them.
 
 val arcade = import("slug.arcade")
 val math = import("slug.math")
-val {each, must} = import("slug.std")
+val {any, each, must, range} = import("slug.std")
 val sim = import("sim")
 val art = import("art")
+val effects = import("effects")
 
 /** Calls `paint` at (`x`, `y`), and again across each edge it reaches over. */
 val wrapped = fn(x:num, y:num, reach:num, paint:fn(num, num):any|nil):nil {
-    val across = if (x < reach) { [0, sim.width] } else if (x > sim.width - reach) { [0, 0 - sim.width] } else { [0] }
-    val down = if (y < reach) { [0, sim.height] } else if (y > sim.height - reach) { [0, 0 - sim.height] } else { [0] }
+    // Shaking shows a little past the edges.
+    val far = reach + effects.maxShake
+    val across = if (x < far) { [0, sim.width] } else if (x > sim.width - far) { [0, 0 - sim.width] } else { [0] }
+    val down = if (y < far) { [0, sim.height] } else if (y > sim.height - far) { [0, 0 - sim.height] } else { [0] }
     each(across, fn(dx:num) {
         each(down, fn(dy:num) { paint(x + dx, y + dy) })
     })
 }
 
-val rock = fn(assets:art.Art, it:sim.Rock):nil {
+val glow = fn(assets:art.Art, x:num, y:num, radius:num, colour:num, alpha:num):nil {
+    arcade.draw(assets.glow, x, y, {scale: radius / 32, tint: colour, alpha: int(alpha), add: true})
+}
+
+/** Three depths of stars, the nearer ones brighter and drifting faster. */
+val stars = fn(show:effects.Effects):nil {
+    val layers = [[0.05, 0x39415e], [0.12, 0x5a6690], [0.25, 0x93a2cc]]
+    each(range(len(layers)), fn(layer:num) {
+        val depth = layers[layer][0]
+        val colour = layers[layer][1]
+        each(range(40 - layer * 12), fn(i:num) {
+            val n = i + layer * 101
+            val x = sim.wrap(n * 197.3 + n * n * 7.7 - show.driftX * depth, sim.width)
+            val y = sim.wrap(n * 89.9 + n * n * 3.1 - show.driftY * depth, sim.height)
+            arcade.rect(x, y, 1, 1, colour)
+        })
+    })
+}
+
+// Changing between adding light and painting over is costly, so the world is
+// drawn in passes: each kind of blending all together.
+
+val reachOf = fn(it:sim.Rock):num {
+    sim.radiusOf(it.size) * 1.6
+}
+
+val emberLight = fn(assets:art.Art, rocks:list<sim.Rock>):nil {
+    each(rocks, fn(it) {
+        if (it.kind == "ember") {
+            wrapped(it.x, it.y, reachOf(it), fn(x, y) { glow(assets, x, y, reachOf(it), 0xff6a2a, 70) })
+        }
+    })
+}
+
+val rock = fn(assets:art.Art, it:sim.Rock, pose:arcade.Pose):nil {
     val key = art.rockKey(it.kind, it.size)
     val picture = must(assets.rocks[key], "no art for " + key)
-    val pose = {angle: math.degrees(it.angle)}
-    // A tough rock darkens as it cracks.
-    val hurt = it.hp < sim.kindOf(it.kind).hits
-    val look = if (hurt) { pose + {tint: if (it.hp == 1) { 0x777777 } else { 0xbbbbbb }} } else { pose }
-    wrapped(it.x, it.y, sim.radiusOf(it.size) * 1.2, fn(x, y) { arcade.draw(picture, x, y, look) })
+    wrapped(it.x, it.y, reachOf(it), fn(x, y) { arcade.draw(picture, x, y, pose) })
+}
+
+val rocks = fn(assets:art.Art, all:list<sim.Rock>):nil {
+    each(all, fn(it) {
+        val angle = math.degrees(it.angle)
+        // A tough rock darkens as it cracks.
+        val tint = if (it.hp == sim.kindOf(it.kind).hits) {
+            0xffffff
+        } else if (it.hp == 1) {
+            0x777777
+        } else {
+            0xbbbbbb
+        }
+        rock(assets, it, {angle: angle, tint: tint})
+    })
+}
+
+val hitFlashes = fn(assets:art.Art, all:list<sim.Rock>, show:effects.Effects):nil {
+    each(all, fn(it) {
+        if (any(show.flashes, fn(flash) { flash.id == it.id })) {
+            rock(assets, it, {angle: math.degrees(it.angle), add: true, alpha: 150})
+        }
+    })
 }
 
 val ship = fn(assets:art.Art, it:sim.Ship, tick:num):nil {
@@ -31,11 +87,14 @@ val ship = fn(assets:art.Art, it:sim.Ship, tick:num):nil {
     val alpha = if (it.safe > 0 && (tick % 20) < 10) { 110 } else { 255 }
     // The flame breathes in length, and stays lit.
     val length = 1 + 0.15 * math.sin(tick * 0.6)
-    wrapped(it.x, it.y, 20, fn(x, y) {
+    wrapped(it.x, it.y, 24, fn(x, y) {
+        glow(assets, x, y, 22, 0x3a86c8, 70)
         if (it.thrusting) {
+            val backX = x - math.cos(it.angle) * 11
+            val backY = y - math.sin(it.angle) * 11
+            glow(assets, backX, backY, 16, 0xff9f1c, 150)
             arcade.draw(
-                assets.flame,
-                x - math.cos(it.angle) * 11, y - math.sin(it.angle) * 11,
+                assets.flame, backX, backY,
                 {angle: angle, scaleX: length, alpha: alpha, add: true},
             )
         }
@@ -43,11 +102,41 @@ val ship = fn(assets:art.Art, it:sim.Ship, tick:num):nil {
     })
 }
 
-export val draw = fn(assets:art.Art, state:sim.State):nil {
-    arcade.clear(0x0b0d1a)
-    each(state.rocks, fn(it) { rock(assets, it) })
-    each(state.shots, fn(it) { arcade.draw(assets.shot, it.x, it.y, {add: true}) })
+val sparks = fn(show:effects.Effects):nil {
+    each(show.particles, fn(it) {
+        val [x, y] = effects.place(it, show.tick)
+        val alpha = int(255 * effects.left(it.born, it.life, show.tick))
+        arcade.rect(
+            sim.wrap(x, sim.width), sim.wrap(y, sim.height), it.size, it.size, it.colour,
+            {alpha: alpha, add: true},
+        )
+    })
+}
+
+val world = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
+    stars(show)
+    emberLight(assets, state.rocks)
+    rocks(assets, state.rocks)
+    // Everything from here to the ship adds light.
+    hitFlashes(assets, state.rocks, show)
+    each(state.shots, fn(it) {
+        glow(assets, it.x, it.y, 10, 0xffe66d, 140)
+        arcade.draw(assets.shot, it.x, it.y, {add: true})
+    })
+    sparks(show)
+    each(show.flashes, fn(it) {
+        val strength = effects.left(it.born, it.life, show.tick)
+        glow(assets, it.x, it.y, it.radius * (1.6 - strength * 0.6), it.colour, 190 * strength)
+    })
     ship(assets, state.ship, state.tick)
+}
+
+export val draw = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
+    arcade.clear(0x0b0d1a)
+    val x = sim.width / 2 + show.shake * math.sin(show.tick * 2.1)
+    val y = sim.height / 2 + show.shake * math.cos(show.tick * 2.7)
+    arcade.camera({x: x, y: y}, fn() { world(assets, state, show) })
+    // The words stay still.
     arcade.text(8, 8, "WAVE ${state.wave}", 0x8899bb)
     arcade.text(8, 22, "CRASHES ${state.crashes}", 0x8899bb)
 }

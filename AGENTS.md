@@ -22,7 +22,10 @@ failures before changing the environment.
   - `sim`: state and the pure `step`; never imports `slug.arcade`.
   - `input`: keys to `sim.Input`.
   - `render`: draws a state. `art`: textures made by code, loaded once.
-  - `sound`: plays the events a step lists (silent until milestone 2).
+  - `effects`: particles, flashes, shake and star drift; a pure step after
+    `sim`'s, with its own random numbers. `render` draws in passes by blend
+    mode, which matters for speed (see `docs/papercuts.md`).
+  - `sound`: sounds made by code, and which of them a step calls for.
   - `app`: joins them to `arcade.run`; `main` picks the seed.
 - Run command: `slug .` (opens a window).
 - Test command: `slug tests/all.slug`, from the project root. Tests run

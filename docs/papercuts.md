@@ -60,3 +60,20 @@ See BRIEF.md for what to record.
   `string.fromBytes` ``.
 - Instead: `val {fromBytes} = import("slug.string")`.
 - Would help: the import in the example.
+
+## 2026-12-28: changing blend mode between draws is very slow (slug-arcade 0.12.0)
+
+- Tried: a glow (`add: true`) under each ember rock, drawn just before the rock.
+- Happened: with 300 rocks (100 ember) and 400 particles, draw calls took
+  18.2 ms and whole frames 23.9 ms. No diagnostic; nothing says a change of
+  blend mode is costly.
+- Instead: draw in passes, all of one blending together: 2.5 ms and 17.1 ms
+  (an empty window measured the same way takes 17.0 ms).
+- Would help: a line in the arcade docs that `add` breaks the draw batch.
+
+## 2026-12-28: milestone 2 timing (Apple silicon, Slug 0.12.0)
+
+- Heavy scene: `step` 4.3 ms, effects step 0.05 ms, draw calls 2.5 ms.
+- Making the nine sounds sample by sample in `load`: 31 ms.
+- Worked well: `SLUG_ARCADE_SOUNDS=/dev/stderr` let one headless run give a
+  test both the drawing calls and the sounds.

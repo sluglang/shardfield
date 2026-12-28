@@ -4,18 +4,21 @@ val process = import("slug.os.process")
 val {contains: containsText, fromBytes} = import("slug.string")
 val {Result} = import("slug.std")
 
-/** The drawing calls of every frame of one scripted run, as text. */
-val drawing = fn():str {
+type Run = {| drawing: str, sounds: str |}
+
+/** One scripted run: every frame's drawing calls, and every sound. */
+val scripted = fn():Run {
     val options = {
         env: {
             SLUG_ARCADE_HEADLESS: "tests/input.txt",
             SLUG_ARCADE_RECORD: "/dev/stdout",
+            SLUG_ARCADE_SOUNDS: "/dev/stderr",
         },
     }
     match process.run(["slug", "tests/headless_run.slug"], options) {
         {value}: Result.Ok => {
             test.assertEqual(value.status, 0, fromBytes(value.stderr))
-            fromBytes(value.stdout)
+            {drawing: fromBytes(value.stdout), sounds: fromBytes(value.stderr)}
         }
         {error}: Result.Error => test.fail("the headless run did not finish: ${error}")
     }
@@ -23,9 +26,11 @@ val drawing = fn():str {
 
 @test
 export val aScriptedRunRepeats = fn() {
-    val first = drawing()
-    test.assertTrue(containsText(first, "\ntexture "), "no textures were drawn")
-    test.assertTrue(containsText(first, "WAVE 1"), "the HUD was not drawn")
+    val first = scripted()
+    test.assertTrue(containsText(first.drawing, "\ntexture "), "no textures were drawn")
+    test.assertTrue(containsText(first.drawing, "WAVE 1"), "the HUD was not drawn")
+    test.assertTrue(containsText(first.sounds, "effect fire"), "no shot was heard")
+    test.assertTrue(containsText(first.sounds, "effect thrust"), "no thrust was heard")
     // Not `assertEqual`, whose failure would print both runs whole.
-    test.assertTrue(first == drawing(), "two runs drew differently")
+    test.assertTrue(first == scripted(), "two runs differed")
 }

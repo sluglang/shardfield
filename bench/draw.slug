@@ -5,6 +5,7 @@ val time = import("slug.time")
 val {range, each} = import("slug.std")
 val art = import("art")
 val render = import("render")
+val effects = import("effects")
 val sim = import("sim")
 val crowd = import("crowd")
 
@@ -18,15 +19,31 @@ val main = fn() {
     val assets = art.load()
     println("load art: ${time.monotonicMs() - loading} ms")
     val state = crowd.state()
+    val show = crowd.show()
     val run = fn(left:num, spent:num):num {
         if (left == 0) {
             spent
         } else {
             val began = time.monotonicMs()
-            each(range(repeats), fn(i) { render.draw(assets, state) })
+            each(range(repeats), fn(i) { render.draw(assets, state, show) })
             val took = time.monotonicMs() - began
             if (arcade.frame()) { recur(left - 1, spent + took) } else { spent }
         }
     }
     println("draw: ${run(frames, 0) / (frames * repeats)} ms")
+
+    // Whole frames as the game makes them, to see whether 60 a second holds.
+    // The same crowded state each time, so that the load does not fall away.
+    val whole = fn(left:num):nil {
+        if (left > 0) {
+            val game = sim.step(state, sim.idle)
+            effects.step(show, game)
+            render.draw(assets, state, show)
+            if (arcade.frame()) { recur(left - 1) }
+        }
+    }
+    val count = 600
+    val began = time.monotonicMs()
+    whole(count)
+    println("$count whole frames: ${(time.monotonicMs() - began) / count} ms each (16.7 is 60 Hz)")
 }

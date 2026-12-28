@@ -2,6 +2,7 @@
 // of the rocks, so each one is tested against all of them, the worst case.
 val {map, range} = import("slug.std")
 val sim = import("sim")
+val effects = import("effects")
 
 val rock = fn(i:num):sim.Rock {
     val kind = ["slate", "ember", "iron"][i % 3]
@@ -18,4 +19,15 @@ export val state = fn():sim.State {
         rocks: range(300) /> map(fn(i) { rock(i) }),
         shots: range(40) /> map(fn(i) { {x: i * 16, y: 320, vx: 7, vy: 0, life: 50} }),
     }
+}
+
+/** Effects with every particle in use, from crashes all over the screen. */
+export val show = fn():effects.Effects {
+    val crashes = range(8) /> map(fn(i) {
+        {
+            kind: "crash", x: 40 + i * 75, y: 60 + (i % 3) * 110, vx: 0, vy: 0, angle: 0,
+            size: 0, id: 0, rock: "",
+        }
+    })
+    effects.step(effects.start(1), state() + {events: crashes})
 }

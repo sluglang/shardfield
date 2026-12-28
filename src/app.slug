@@ -6,27 +6,29 @@ val input = import("input")
 val sound = import("sound")
 val art = import("art")
 val render = import("render")
+val effects = import("effects")
 
 export val config = {width: sim.width, height: sim.height, title: "Shardfield", scale: 2}
 
-type App = {| game: sim.State, art: art.Art |}
+type App = {| game: sim.State, show: effects.Effects, art: art.Art |}
 
 /** Runs the game from `seed` until Escape or the window closes. */
 export val play = fn(seed:num):nil {
     val load = fn():App {
-        {game: sim.newGame(seed), art: art.load()}
+        sound.load()
+        {game: sim.newGame(seed), show: effects.start(seed), art: art.load()}
     }
     val update = fn(app:App):App|nil {
         if (arcade.pressed("escape")) {
             nil
         } else {
             val game = sim.step(app.game, input.read())
-            sound.play(game.events)
-            app + {game: game}
+            sound.play(game)
+            app + {game: game, show: effects.step(app.show, game)}
         }
     }
     val draw = fn(app:App) {
-        render.draw(app.art, app.game)
+        render.draw(app.art, app.game, app.show)
     }
     arcade.run(config, load, update, draw)
 }

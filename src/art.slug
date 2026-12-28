@@ -8,7 +8,7 @@ val sim = import("sim")
 
 export type Art = {|
     ship: arcade.Texture, flame: arcade.Texture, shot: arcade.Texture,
-    rocks: map<str, arcade.Texture>
+    glow: arcade.Texture, rocks: map<str, arcade.Texture>
 |}
 
 val hex = "0123456789abcdef"
@@ -54,6 +54,20 @@ val rockTexture = fn(radius:num, tone:list<num>, phase:num):arcade.Texture {
         range(side) /> reduce(0x"", fn(out:bytes, column) { out + pixel(column, row) })
     })
     // Smoothed, so that edges do not crawl as the rock turns.
+    arcade.pixels(side, side, rows /> reduce(0x"", fn(out:bytes, line) { out + line }), true)
+}
+
+/** A soft white spot, fading to nothing, to tint and add as light. */
+val glowTexture = fn():arcade.Texture {
+    val side = 64
+    val pixel = fn(column:num, row:num):bytes {
+        val from = math.hypot(column - 31.5, row - 31.5) / 32
+        val near = math.max(0, 1 - from)
+        0x"ffffff" + byte(255 * near * near)
+    }
+    val rows = range(side) /> map(fn(row) {
+        range(side) /> reduce(0x"", fn(out:bytes, column) { out + pixel(column, row) })
+    })
     arcade.pixels(side, side, rows /> reduce(0x"", fn(out:bytes, line) { out + line }), true)
 }
 
@@ -112,6 +126,7 @@ export val load = fn():Art {
             ],
             {y: 0xffe66d, w: 0xffffff},
         ),
+        glow: glowTexture(),
         rocks: rockTextures(),
     }
 }

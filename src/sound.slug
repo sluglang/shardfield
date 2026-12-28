@@ -1,6 +1,104 @@
-// Turns the simulation's events into sound. Silent until milestone 2 makes
-// the effects.
+// Sounds made by code, and which of them a step calls for.
 
-export val play = fn(events:list<str>):nil {
-    nil
+val arcade = import("slug.arcade")
+val bytes = import("slug.bytes")
+val math = import("slug.math")
+val {each, map, range, reduce} = import("slug.std")
+val sim = import("sim")
+
+val rate = 11025
+val hex = "0123456789abcdef"
+
+val single = range(256) /> map(fn(n) { bytes.fromHex(hex[(n - n % 16) / 16] + hex[n % 16]) })
+
+/** A repeatable hiss between -1 and 1, changing every `hold` samples. */
+val noise = fn(i:num, hold:num):num {
+    val at = int(i / hold)
+    math.sin(at * 12.9898 + at * at * 0.0137)
+}
+
+/** The phase, at `t` seconds, of a tone sliding from `from` Hz to `to` over `length`. */
+val slide = fn(t:num, from:num, to:num, length:num):num {
+    2 * math.pi * (from * t + (to - from) * t * t / (2 * length))
+}
+
+/**
+ * `length` seconds of `wave`, given the seconds and the sample's number. It
+ * fades in and out, so that neither end clicks.
+ */
+val synth = fn(length:num, wave:fn(num, num):num):bytes {
+    val count = int(length * rate)
+    val sample = fn(i:num):bytes {
+        val t = i / rate
+        val edge = math.min(1, math.min(t / 0.004, (length - t) / (length * 0.5)))
+        val value = math.max(-1, math.min(1, wave(t, i) * edge))
+        single[int(128 + value * 110)]
+    }
+    val chunk = fn(first:num):bytes {
+        range(first, math.min(first + 256, count)) /> reduce(0x"", fn(out:bytes, i) { out + sample(i) })
+    }
+    range(int((count + 255) / 256)) /> reduce(0x"", fn(out:bytes, n) { out + chunk(n * 256) })
+}
+
+val square = fn(phase:num):num {
+    if (math.sin(phase) > 0) { 1 } else { -1 }
+}
+
+val rumble = fn(length:num, hold:num, low:num):bytes {
+    synth(length, fn(t, i) {
+        noise(i, hold) * 0.7 + math.sin(slide(t, low * 2, low, length)) * 0.4
+    })
+}
+
+val chime = fn():bytes {
+    val notes = [523, 659, 784, 1047]
+    synth(0.6, fn(t, i) {
+        val note = notes[math.min(3, int(t / 0.1))]
+        square(2 * math.pi * note * t) * 0.25 + math.sin(2 * math.pi * note * t) * 0.35
+    })
+}
+
+/** Defines every sound. Call once, with the display open. */
+export val load = fn():nil {
+    arcade.sound("fire", synth(0.11, fn(t, i) { square(slide(t, 950, 260, 0.11)) * 0.35 }), rate)
+    arcade.sound("crack", synth(0.08, fn(t, i) {
+        noise(i, 1) * 0.4 + math.sin(2 * math.pi * 1700 * t) * 0.4
+    }), rate)
+    arcade.sound("break1", rumble(0.2, 2, 140), rate)
+    arcade.sound("break2", rumble(0.32, 4, 90), rate)
+    arcade.sound("break3", rumble(0.5, 6, 55), rate)
+    arcade.sound("crash", synth(0.9, fn(t, i) {
+        noise(i, 5) * 0.6 + square(slide(t, 260, 35, 0.9)) * 0.35
+    }), rate)
+    arcade.sound("wave", chime(), rate)
+    arcade.sound("thrust", synth(0.16, fn(t, i) { noise(i, 7) * 0.5 }), rate)
+}
+
+export type Cue = {| name: str, volume: num, pitch: num |}
+
+/** The sounds the step that left the simulation at `game` calls for. */
+export val cues = fn(game:sim.State):list<Cue> {
+    // A little variety, so that repeats do not drone.
+    val pitch = 0.92 + (game.tick % 5) * 0.04
+    val struck = game.events /> map(fn(event:sim.Event):Cue {
+        match event.kind {
+            "fire" => {name: "fire", volume: 0.35, pitch: pitch}
+            "break" => {name: "break${event.size}", volume: 0.7, pitch: pitch}
+            "crack" => {name: "crack", volume: 0.6, pitch: pitch}
+            "wave" => {name: "wave", volume: 0.6, pitch: 1}
+            _ => {name: event.kind, volume: 0.8, pitch: 1}
+        }
+    })
+    // Short puffs that overlap, as a looped sound would leave gaps.
+    if (game.ship.thrusting && game.tick % 5 == 0) {
+        struck :+ {name: "thrust", volume: 0.25, pitch: pitch}
+    } else {
+        struck
+    }
+}
+
+export val play = fn(game:sim.State):nil {
+    each(cues(game), fn(cue) {
+        arcade.effect(cue.name, {volume: cue.volume, pitch: cue.pitch})
+    })
 }

@@ -25,6 +25,10 @@ val steps = fn(state:sim.State, input:sim.Input, count:num):sim.State {
     range(count) /> reduce(state, fn(now, i) { sim.step(now, input) })
 }
 
+val kindsOf = fn(state:sim.State):list<str> {
+    state.events /> map(fn(event) { event.kind })
+}
+
 @test
 export val thrustKeepsMomentum = fn() {
     val pushed = steps(world([bystander]), sim.idle + {thrust: true}, 10)
@@ -70,7 +74,7 @@ export val collidesAcrossAnEdge = fn() {
     val rock = still(1, "slate", 3, sim.width - 5, 100)
     val state = world([rock, bystander]) + {shots: [shot(5, 100)]}
     val after = sim.step(state, sim.idle)
-    test.assertEqual(after.events, ["break"])
+    test.assertEqual(kindsOf(after), ["break"])
 }
 
 @test
@@ -114,10 +118,10 @@ export val ironTakesThreeHits = fn() {
         sim.step(state + {shots: [shot(200, 100)]}, sim.idle)
     }
     val once = hit(start)
-    test.assertEqual(once.events, ["crack"])
+    test.assertEqual(kindsOf(once), ["crack"])
     test.assertEqual(once.rocks[0].hp, 2)
     val thrice = hit(hit(once))
-    test.assertEqual(thrice.events, ["break"])
+    test.assertEqual(kindsOf(thrice), ["break"])
     test.assertEqual(len(thrice.rocks), 3)
 }
 
@@ -137,6 +141,10 @@ export val crashingRespawnsSafely = fn() {
     val exposed = start + {ship: start.ship + {safe: 0, vx: 2}, rocks: [on, bystander]}
     val after = sim.step(exposed, sim.idle)
     test.assertEqual(after.crashes, 1)
+    // The crash is reported where it happened, moved by one step.
+    val crash = after.events[0]
+    test.assertEqual(crash.kind, "crash")
+    test.assertTrue(crash.vx > 0)
     test.assertEqual(after.ship.safe, sim.safeTime)
     test.assertEqual(after.ship.vx, 0)
     test.assertEqual(sim.step(after, sim.idle).crashes, 1)
@@ -147,6 +155,7 @@ export val aClearedFieldBringsMoreRocks = fn() {
     val state = world([still(1, "slate", 1, 200, 100)]) + {shots: [shot(200, 100)]}
     val after = sim.step(state, sim.idle)
     test.assertEqual(after.wave, 2)
+    test.assertEqual(kindsOf(after), ["break", "wave"])
     test.assertEqual(len(after.rocks), 5)
 }
 

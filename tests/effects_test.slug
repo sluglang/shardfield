@@ -1,0 +1,70 @@
+val test = import("slug.test")
+val {all, filter, map, range, reduce} = import("slug.std")
+val sim = import("sim")
+val effects = import("effects")
+val sound = import("sound")
+
+val event = fn(kind:str, x:num, y:num):sim.Event {
+    {kind: kind, x: x, y: y, vx: 0, vy: 0, angle: 0, size: 2, id: 5, rock: "slate"}
+}
+
+val quiet = fn():sim.State {
+    sim.newGame(1) + {events: []}
+}
+
+val after = fn(events:list<sim.Event>):effects.Effects {
+    effects.step(effects.start(1), quiet() + {events: events})
+}
+
+val idle = fn(show:effects.Effects, count:num):effects.Effects {
+    range(count) /> reduce(show, fn(now, i) { effects.step(now, quiet()) })
+}
+
+@test
+export val eachEventBurstsWhereItHappened = fn() {
+    test.assertTrue(len(after([event("fire", 100, 50)]).flashes) == 1)
+    ["crack", "break", "crash", "wave"] /> map(fn(kind:str) {
+        val show = after([event(kind, 100, 50)])
+        test.assertTrue(len(show.particles) > 0, kind)
+        test.assertTrue(all(show.particles, fn(it) { it.x == 100 && it.y == 50 }), kind)
+    })
+}
+
+@test
+export val aCrackFlashesItsRock = fn() {
+    test.assertEqual(after([event("crack", 1, 1)]).flashes[0].id, 5)
+}
+
+@test
+export val particlesAndShakeDieAway = fn() {
+    val crashed = after([event("crash", 100, 50)])
+    test.assertEqual(crashed.shake, effects.maxShake)
+    val later = idle(crashed, 90)
+    test.assertEqual(later.shake, 0)
+    test.assertEqual(len(later.particles), 0)
+    test.assertEqual(len(later.flashes), 0)
+}
+
+@test
+export val particlesAreCapped = fn() {
+    val crashes = range(10) /> map(fn(i) { event("crash", 100, 50) })
+    test.assertEqual(len(after(crashes).particles), effects.limit)
+}
+
+@test
+export val effectsRepeat = fn() {
+    val crash = [event("crash", 100, 50)]
+    test.assertTrue(after(crash) == after(crash))
+}
+
+@test
+export val eventsHaveTheirSounds = fn() {
+    val names = fn(game:sim.State):list<str> {
+        sound.cues(game) /> map(fn(cue) { cue.name })
+    }
+    val events = ["fire", "crack", "break", "crash", "wave"] /> map(fn(kind:str) { event(kind, 0, 0) })
+    test.assertEqual(names(quiet() + {events: events}), ["fire", "crack", "break2", "crash", "wave"])
+    val thrusting = quiet() + {tick: 10, ship: quiet().ship + {thrusting: true}}
+    test.assertEqual(names(thrusting), ["thrust"])
+    test.assertEqual(names(thrusting + {tick: 11}), [])
+}
