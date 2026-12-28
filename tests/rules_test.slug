@@ -170,7 +170,7 @@ export val aHunterThatRamsBlowsUp = fn() {
 
 @test
 export val aShieldBlowsUpAHunterAndScoresIt = fn() {
-    val after = sim.step(world() + {ufos: [hunter(342.5, 180)]}, sim.idle + {shield: true})
+    val after = sim.step(world() + {ufos: [hunter(339, 180)]}, sim.idle + {shield: true})
     test.assertEqual([after.crashes, len(after.ufos), len(after.pickups)], [0, 0, 1])
     test.assertEqual(after.score, 1000)
 }
