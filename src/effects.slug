@@ -119,7 +119,9 @@ val burst = fn(rng:random.Generator, tick:num, so:Burst, event:sim.Event):Burst 
         }
         "zap" => so + {
             arcs: so.arcs :+ {x: event.x, y: event.y, dx: event.vx, dy: event.vy, born: tick, life: 7},
-            flashes: so.flashes :+ (flash(14, 7, 0x88ccff, 0) + {x: event.x + event.vx, y: event.y + event.vy}),
+            flashes: so.flashes :+ (flash(14, 7, 0x88ccff, 0) + {
+                x: sim.wrap(event.x + event.vx, sim.width), y: sim.wrap(event.y + event.vy, sim.height),
+            }),
         }
         "ricochet" => so + {flashes: so.flashes :+ flash(10, 6, 0x80ff9f, 0)}
         "shield" => so + {flashes: so.flashes :+ flash(22, 10, 0x36f1cd, 0)}

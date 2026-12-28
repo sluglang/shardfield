@@ -4,7 +4,7 @@ val arcade = import("slug.arcade")
 val bytes = import("slug.bytes")
 val math = import("slug.math")
 val random = import("slug.random")
-val {each, map, range, reduce} = import("slug.std")
+val {each, filter, find, map, range, reduce} = import("slug.std")
 val sim = import("sim")
 
 val rate = 11025
@@ -123,7 +123,14 @@ export type Cue = {| name: str, volume: num, pitch: num |}
 export val cues = fn(game:sim.State):list<Cue> {
     // A little variety, so that repeats do not drone.
     val pitch = 0.92 + (game.tick % 5) * 0.04
-    val struck = game.events /> map(fn(event:sim.Event):Cue {
+    // Several beams and leaps in one step make one crackle.
+    val first = find(game.events, fn(event) { event.kind == "zap" })
+    val heard = game.events /> filter(fn(event) { event.kind != "zap" })
+    val events = match first {
+        nil => heard
+        zap:sim.Event => heard :+ zap
+    }
+    val struck = events /> map(fn(event:sim.Event):Cue {
         match event.kind {
             "fire" => {name: "fire", volume: 0.35, pitch: pitch}
             "zap" => {name: "zap", volume: 0.4, pitch: pitch}

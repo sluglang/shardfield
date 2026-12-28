@@ -301,3 +301,20 @@ export val theDozerStopsBoltsFromAhead = fn() {
     test.assertEqual(after.crashes, 0)
     test.assertEqual(len(after.bolts), 0)
 }
+
+@test
+export val lightningLeapsToTheNearest = fn() {
+    // The farther of the two comes first in the list.
+    val rocks = [
+        ahead(60, 1, "iron", 2), still(2, "iron", 2, 400, 120), still(3, "iron", 2, 270, 120), bystander,
+    ]
+    val after = sim.step(with(["lightning", "bounce"]) + {rocks: rocks}, firing)
+    test.assertEqual(after.rocks /> map(fn(it) { it.hp }), [2, 3, 2, 1])
+}
+
+@test
+export val manyBeamsMakeOneSound = fn() {
+    val rocks = [ahead(60, 1, "iron", 2), bystander]
+    val after = sim.step(with(["lightning", "spread"]) + {rocks: rocks}, firing)
+    test.assertEqual(len(sound.cues(after) /> filter(fn(cue) { cue.name == "zap" })), 1)
+}

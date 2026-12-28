@@ -452,9 +452,12 @@ val arcEvent = fn(x:num, y:num, dx:num, dy:num):Event {
 
 /** Leaps from `from` to the nearest other thing close by, if there is one. */
 val leap = fn(rng:random.Generator, both:Both, from:Mark):Both {
-    val near = marks(both) /> filter(fn(it) {
+    val away = fn(it:Mark):num {
+        math.hypot(apart(from.x, it.x, width), apart(from.y, it.y, height))
+    }
+    val near = sort(marks(both) /> filter(fn(it) {
         it.rock + it.craft != from.rock + from.craft && touching(from.x, from.y, it.x, it.y, chainRange)
-    })
+    }), fn(a, b) { away(a) < away(b) })
     if (len(near) == 0) {
         both
     } else {

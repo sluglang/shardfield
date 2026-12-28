@@ -172,14 +172,18 @@ val lightning = fn(show:effects.Effects):nil {
             val pieces = 7
             val point = fn(i:num):[num, num] {
                 // Both ends stay put.
-                val off = if (i == 0 || i == pieces) { 0 } else { 6 * math.sin(i * 12.7 + show.tick * 5.3 + it.x) }
+                val off = if (i == 0 || i == pieces) { 0 } else { 6 * math.sin(i * 2.3 + show.tick * 5.3 + it.x) }
                 [it.x + it.dx * i / pieces + acrossX * off, it.y + it.dy * i / pieces + acrossY * off]
             }
-            each(range(pieces), fn(i:num) {
-                val [x1, y1] = point(i)
-                val [x2, y2] = point(i + 1)
-                arcade.line(x1, y1, x2, y2, 0x3a86c8, {alpha: alpha, add: true, thickness: 4})
-                arcade.line(x1, y1, x2, y2, 0xe0f4ff, {alpha: alpha, add: true, thickness: 1.5})
+            wrapped(it.x, it.y, sim.beamRange, fn(atX, atY) {
+                val shiftX = atX - it.x
+                val shiftY = atY - it.y
+                each(range(pieces), fn(i:num) {
+                    val [x1, y1] = point(i)
+                    val [x2, y2] = point(i + 1)
+                    arcade.line(x1 + shiftX, y1 + shiftY, x2 + shiftX, y2 + shiftY, 0x3a86c8, {alpha: alpha, add: true, thickness: 4})
+                    arcade.line(x1 + shiftX, y1 + shiftY, x2 + shiftX, y2 + shiftY, 0xe0f4ff, {alpha: alpha, add: true, thickness: 1.5})
+                })
             })
         }
     })
@@ -187,20 +191,23 @@ val lightning = fn(show:effects.Effects):nil {
 
 /** The dozer: a bright arc ahead of the nose. */
 val blade = fn(assets:art.Art, it:sim.Ship, left:num, tick:num):nil {
-    // Blinks as it is about to run out.
-    if (left > 120 || (left > 0 && tick % 16 < 10)) {
+    if (left > 0) {
+        // Pulses as it is about to run out, without vanishing.
+        val alpha = if (left <= 120 && (tick % 20) < 10) { 110 } else { 255 }
         val pieces = 8
-        val point = fn(i:num):[num, num] {
-            val angle = it.angle - sim.dozerArc + 2 * sim.dozerArc * i / pieces
-            [it.x + math.cos(angle) * sim.dozerRadius, it.y + math.sin(angle) * sim.dozerRadius]
-        }
-        each(range(pieces), fn(i:num) {
-            val [x1, y1] = point(i)
-            val [x2, y2] = point(i + 1)
-            arcade.line(x1, y1, x2, y2, 0xff9f1c, {add: true, thickness: 3})
+        wrapped(it.x, it.y, 24, fn(atX, atY) {
+            val point = fn(i:num):[num, num] {
+                val angle = it.angle - sim.dozerArc + 2 * sim.dozerArc * i / pieces
+                [atX + math.cos(angle) * sim.dozerRadius, atY + math.sin(angle) * sim.dozerRadius]
+            }
+            each(range(pieces), fn(i:num) {
+                val [x1, y1] = point(i)
+                val [x2, y2] = point(i + 1)
+                arcade.line(x1, y1, x2, y2, 0xff9f1c, {add: true, thickness: 3, alpha: alpha})
+            })
+            val [x, y] = point(pieces / 2)
+            glow(assets, x, y, 20, 0xff9f1c, alpha * 0.5)
         })
-        val [x, y] = point(pieces / 2)
-        glow(assets, x, y, 20, 0xff9f1c, 120)
     }
 }
 
