@@ -125,3 +125,19 @@ export val theMusicHasNotesForEveryMood = fn() {
     // An octave up doubles the pitch.
     test.assertTrue(any(music.cues(48, "play"), fn(it) { it.name == "bass" && it.pitch > 1.99 && it.pitch < 2.01 }))
 }
+
+@test
+export val unlimitedLivesNeverRunOut = fn() {
+    val game = press(flow.start(3, [], 1, [], true), confirm)
+    test.assertFalse(flow.ranked(game))
+    // On the last life, with a rock on top of the ship.
+    val ship = game.game.ship
+    val rock = {
+        id: 1, kind: "slate", size: 2, hp: 1, x: ship.x, y: ship.y, vx: 0, vy: 0, angle: 0, spin: 0,
+    }
+    val doomed = game + {game: game.game + {lives: 1, rocks: [rock], ship: ship + {safe: 0}}}
+    val after = press(doomed, flow.noKeys)
+    test.assertEqual([after.mode, after.game.crashes, after.game.lives], ["play", 1, 2])
+    // The title's drifting field still has no ship.
+    test.assertEqual(wait(flow.start(3, [], 1, [], true), 5).game.lives, 0)
+}

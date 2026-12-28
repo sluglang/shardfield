@@ -21,6 +21,8 @@ A crash loses them.
 
 `slug . --shardfield.wave=3` starts at a later wave, and
 `slug . --shardfield.power=lightning,bounce` keeps those power-ups on.
+`slug . --shardfield.unlimited=true` gives unlimited lives. Games started with
+any of these are not scored in the table.
 
 ```sh
 slug .                  # play

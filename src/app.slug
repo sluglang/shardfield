@@ -23,10 +23,12 @@ export val play = fn(seed:num):nil {
     val load = fn():App {
         sound.load()
         val table = if (path == "none") { [] } else { scores.load(path) }
-        // `--shardfield.wave=3` starts later, and `--shardfield.power=a,b`
-        // keeps power-ups on, to try things out.
+        // `--shardfield.wave=3` starts later, `--shardfield.power=a,b` keeps
+        // power-ups on and `--shardfield.unlimited=true` never runs out of
+        // ships, to try things out.
         val kept = split(cfg("shardfield.power", ""), ",") /> filter(fn(it) { it != "" })
-        {flow: flow.start(seed, table, cfg("shardfield.wave", 1), kept), art: art.load()}
+        val endless = cfg("shardfield.unlimited", false)
+        {flow: flow.start(seed, table, cfg("shardfield.wave", 1), kept, endless), art: art.load()}
     }
     val update = fn(app:App):App|nil {
         match flow.step(app.flow, input.keys()) {

@@ -10,6 +10,7 @@ val sound = import("sound")
 val music = import("music")
 val pilot = import("pilot")
 val powers = import("powers")
+val score = import("score")
 val scores = import("scores")
 val ufo = import("ufo")
 
@@ -34,11 +35,11 @@ export val noKeys:Keys = {
 
 /**
  * `mode` is "title", "demo", "play", "pause", "over" or "entry", and `age` how
- * many steps it has been up. `wave` and `kept` are for trying things; a game
- * that uses them is not ranked. `save` is true on a step that changed `table`.
+ * many steps it has been up. `wave`, `kept` and `endless` (lives that never
+ * run out) are for trying things; a game that uses them is not ranked. `save` is true on a step that changed `table`.
  */
 export type Flow = {|
-    mode: str, age: num, rng: num, beat: num, wave: num, kept: list<str>,
+    mode: str, age: num, rng: num, beat: num, wave: num, kept: list<str>, endless: bool,
     game: sim.State, show: effects.Effects, table: list<scores.Entry>,
     name: list<num>, cursor: num, save: bool, sounds: list<sound.Cue>
 |}
@@ -48,16 +49,18 @@ val backdrop = fn(seed:num):sim.State {
     sim.newGame(seed) + {lives: 0}
 }
 
-export val start = fn(seed:num, table:list<scores.Entry>, wave:num = 1, kept:list<str> = []):Flow {
+export val start = fn(
+    seed:num, table:list<scores.Entry>, wave:num = 1, kept:list<str> = [], endless:bool = false,
+):Flow {
     {
-        mode: "title", age: 0, rng: seed, beat: 0, wave: wave, kept: kept,
+        mode: "title", age: 0, rng: seed, beat: 0, wave: wave, kept: kept, endless: endless,
         game: backdrop(seed), show: effects.start(seed), table: table,
         name: [0, 0, 0], cursor: 0, save: false, sounds: [],
     }
 }
 
 export val ranked = fn(flow:Flow):bool {
-    flow.wave == 1 && len(flow.kept) == 0
+    flow.wave == 1 && len(flow.kept) == 0 && !flow.endless
 }
 
 val seeded = fn(flow:Flow):[num, num] {
@@ -83,7 +86,9 @@ val title = fn(flow:Flow):Flow {
 
 val advance = fn(flow:Flow, input:sim.Input):Flow {
     val kept = flow.kept /> reduce(flow.game.powers, fn(p, kind) { powers.grant(p, kind) })
-    val game = sim.step(flow.game + {powers: kept}, input)
+    // Topped up before each step, but not where there is no ship to begin with.
+    val lives = if (flow.endless && !sim.over(flow.game)) { score.startingLives } else { flow.game.lives }
+    val game = sim.step(flow.game + {powers: kept, lives: lives}, input)
     flow + {game: game, show: effects.step(flow.show, game)}
 }
 

@@ -44,8 +44,8 @@ failures before changing the environment.
   `slug bench/shots.slug --shardfield.shots=DIR` writes a picture of each
   screen.
 - Required configuration and sample values: none. `--shardfield.wave=N` starts
-  at a later wave, and `--shardfield.power=a,b` keeps power-ups on, for trying
-  things; such games are not ranked. `--shardfield.scores=PATH` keeps the
+  at a later wave, and `--shardfield.power=a,b` keeps power-ups on,
+  `--shardfield.unlimited=true` never runs out of lives, for trying things; such games are not ranked. `--shardfield.scores=PATH` keeps the
   table elsewhere (default `scores.json`), or `none` for no table; headless
   runs must use `none`.
 - Language and tooling problems go in `docs/papercuts.md`.
