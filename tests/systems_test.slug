@@ -526,3 +526,16 @@ export val eachCraftScoresItsOwn = fn() {
         /> map(fn(kind) { score.points("boom", 0, kind) })
     test.assertEqual(worth, [500, 750, 1000, 150, 100, 150, 1000, 5000, 5000, 0])
 }
+
+@test
+export val theNextInASquadDoesNotAnswerAtOnce = fn() {
+    val squad = sim.summon(world(), "darts")
+    val ready = squad.ufos /> map(fn(it) { it + {cooldown: 0} })
+    val after = sim.step(squad + {ufos: ready}, sim.idle)
+    test.assertEqual(len(after.bolts), 1)
+    test.assertTrue(all(after.ufos, fn(it) { it.cooldown > 0 }))
+    val leader = after.ufos[0]
+    val killed = sim.step(after + {bolts: [], shots: [shotAt(leader.x + leader.vx, leader.y, false)]}, sim.idle)
+    test.assertEqual(len(killed.ufos), 4)
+    test.assertEqual(killed.bolts, [])
+}

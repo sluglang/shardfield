@@ -46,7 +46,12 @@ val main = fn() {
         val start = flow.start(9, [], 3, [], true, name)
         run(flow.step(start, flow.noKeys + {confirm: true}) ?? start, flow.noKeys, count)
     }
+    val loaded = guest("thief", 100)
+    val laden = loaded + {game: loaded.game + {
+        ufos: loaded.game.ufos /> map(fn(it) { it + {cargo: "drone"} }),
+    }}
     val shots = [
+        ["laden", laden],
         ["darts", guest("darts", 90)],
         ["marchers", guest("marchers", 110)],
         ["serpent", guest("serpent", 160)],

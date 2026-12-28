@@ -953,7 +953,10 @@ export val step = fn(state:State, asking:Input):State {
         so + ufo.volley(rng, it, target)
     })
     val armed = fought.ufos /> map(fn(it:ufo.Ufo):ufo.Ufo {
-        if (ready(it)) { it + {cooldown: ufo.wait(it)} } else { it }
+        // A squad waits as one, or the next in line would answer at once.
+        val spoke = ready(it) || (ufo.traitsOf(it.kind).squad &&
+            any(fought.ufos, fn(other) { other.kind == it.kind && ready(other) }))
+        if (spoke) { it + {cooldown: ufo.wait(it)} } else { it }
     })
     val volleyed = fought.ufos /> filter(ready) /> map(fn(it) { craftEvent("bolt", it) })
     // A nova clears the air of them.
