@@ -52,3 +52,11 @@ See BRIEF.md for what to record.
   child, so no test opens a window.
 - Wrong argument order to `arcade.text` and a missing `fromBytes` import were
   each reported at compile time with the line, and the fix named for the import.
+
+## 2026-12-28: `slug-os-process` example calls `fromBytes` without importing it
+
+- Tried: following the example in `.slug/docs/slug-os-process/README.md`.
+- Happened: ``unknown name `fromBytes`; `slug.string` exports it:
+  `string.fromBytes` ``.
+- Instead: `val {fromBytes} = import("slug.string")`.
+- Would help: the import in the example.

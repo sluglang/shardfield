@@ -5,6 +5,4 @@
 90 up
 120 space left up
 180 space
-# The last frame is dumped as text, to check what was drawn.
-dump 239
 end 240

@@ -1,22 +1,21 @@
 // Runs the whole game headless, in a child process so that no window opens.
 val test = import("slug.test")
 val process = import("slug.os.process")
-val {fromBytes} = import("slug.string")
+val {contains: containsText, fromBytes} = import("slug.string")
 val {Result} = import("slug.std")
 
-/** Each frame's hash, 8 bytes a frame, of one scripted run. */
-val hashes = fn():bytes {
+/** The drawing calls of every frame of one scripted run, as text. */
+val drawing = fn():str {
     val options = {
         env: {
             SLUG_ARCADE_HEADLESS: "tests/input.txt",
-            SLUG_ARCADE_HASHES: "/dev/stdout",
-            SLUG_ARCADE_OUT: ".slug",
+            SLUG_ARCADE_RECORD: "/dev/stdout",
         },
     }
     match process.run(["slug", "tests/headless_run.slug"], options) {
         {value}: Result.Ok => {
             test.assertEqual(value.status, 0, fromBytes(value.stderr))
-            value.stdout
+            fromBytes(value.stdout)
         }
         {error}: Result.Error => test.fail("the headless run did not finish: ${error}")
     }
@@ -24,7 +23,9 @@ val hashes = fn():bytes {
 
 @test
 export val aScriptedRunRepeats = fn() {
-    val first = hashes()
-    test.assertEqual(len(first), 240 * 8)
-    test.assertEqual(first, hashes())
+    val first = drawing()
+    test.assertTrue(containsText(first, "\ntexture "), "no textures were drawn")
+    test.assertTrue(containsText(first, "WAVE 1"), "the HUD was not drawn")
+    // Not `assertEqual`, whose failure would print both runs whole.
+    test.assertTrue(first == drawing(), "two runs drew differently")
 }
