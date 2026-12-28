@@ -3,7 +3,7 @@
 An original arcade game written in Slug. See [BRIEF.md](BRIEF.md).
 
 Arrows or WASD to turn and thrust, space to fire, Escape to quit. Hold Down
-or S for the shield; tap Shift or E to teleport. Both spend the same charge.
+or S for the shield; tap Left Shift or E to teleport. Both spend the same charge.
 
 Power-ups drop from broken rocks now and then, and always from a downed craft.
 They stack: spread (three shots), rapid (twice the fire rate), pierce (shots go

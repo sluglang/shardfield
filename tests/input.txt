@@ -2,10 +2,13 @@
 0 space
 20 space up
 60 space right
+# Hold fire, so that the first craft lives long enough to shoot.
 90 up
-120 space left up
-180 space
-200 space down
-220 space e
-221 space
-end 240
+120 left up
+180 -
+200 down
+220 e
+221 -
+300 down
+520 space
+end 600

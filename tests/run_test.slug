@@ -15,7 +15,8 @@ val scripted = fn():Run {
             SLUG_ARCADE_SOUNDS: "/dev/stderr",
         },
     }
-    match process.run(["slug", "tests/headless_run.slug"], options) {
+    // Wave 3, so that craft arrive within the run.
+    match process.run(["slug", "tests/headless_run.slug", "--shardfield.wave=3"], options) {
         {value}: Result.Ok => {
             test.assertEqual(value.status, 0, fromBytes(value.stderr))
             {drawing: fromBytes(value.stdout), sounds: fromBytes(value.stderr)}
@@ -28,11 +29,13 @@ val scripted = fn():Run {
 export val aScriptedRunRepeats = fn() {
     val first = scripted()
     test.assertTrue(containsText(first.drawing, "\ntexture "), "no textures were drawn")
-    test.assertTrue(containsText(first.drawing, "WAVE 1"), "the HUD was not drawn")
+    test.assertTrue(containsText(first.drawing, "WAVE 3"), "the HUD was not drawn")
     test.assertTrue(containsText(first.sounds, "effect fire"), "no shot was heard")
     test.assertTrue(containsText(first.sounds, "effect thrust"), "no thrust was heard")
     test.assertTrue(containsText(first.sounds, "effect shield"), "the shield was not raised")
     test.assertTrue(containsText(first.sounds, "effect vanish"), "there was no teleport")
+    test.assertTrue(containsText(first.sounds, "effect ufo"), "no craft arrived")
+    test.assertTrue(containsText(first.sounds, "effect bolt"), "no craft fired")
     // Not `assertEqual`, whose failure would print both runs whole.
     test.assertTrue(first == scripted(), "two runs differed")
 }

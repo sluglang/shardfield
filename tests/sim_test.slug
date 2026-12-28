@@ -176,7 +176,7 @@ val script = fn(tick:num):sim.Input {
 }
 
 val run = fn(seed:num):sim.State {
-    range(600) /> reduce(sim.newGame(seed), fn(state, tick) { sim.step(state, script(tick)) })
+    range(600) /> reduce(sim.newGame(seed, 3), fn(state, tick) { sim.step(state, script(tick)) })
 }
 
 @test

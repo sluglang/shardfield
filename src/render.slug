@@ -124,7 +124,7 @@ val fading = fn(life:num):num {
 val pickups = fn(assets:art.Art, all:list<sim.Pickup>):nil {
     each(all, fn(it) {
         val picture = must(assets.pickups[it.kind], "no art for " + it.kind)
-        wrapped(it.x, it.y, 16, fn(x, y) { arcade.draw(picture, x, y, {alpha: fading(it.life), scale: 1.5}) })
+        wrapped(it.x, it.y, 16, fn(x, y) { arcade.draw(picture, x, y, {alpha: fading(it.life), scale: 2}) })
     })
 }
 
@@ -145,7 +145,7 @@ val lights = fn(assets:art.Art, state:sim.State):nil {
         val beat = 1 + 0.15 * math.sin(state.tick * 0.15)
         wrapped(it.x, it.y, 20, fn(x, y) {
             glow(assets, x, y, 22 * beat, 0x88aaff, alpha * 0.25)
-            arcade.circle(x, y, 13 * beat, 0xaaccff, {fill: false, alpha: int(alpha * 0.7), add: true})
+            arcade.circle(x, y, 14 * beat, 0xaaccff, {fill: false, alpha: int(alpha * 0.7), add: true})
         })
     })
     each(state.bolts, fn(it) {
