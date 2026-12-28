@@ -485,13 +485,20 @@ val hurt = fn(rng:random.Generator, sky:Sky, it:ufo.Ufo, force:num):Sky {
             events: sky.events :+ craftEvent("hit", it),
         }
     } else {
-        // A downed craft always leaves something behind.
-        val left = pickupNamed(rng, sky.nextId, it.x, it.y)
-        sky + {
-            ufos: sky.ufos /> filter(fn(other) { other.id != it.id }),
-            pickups: sky.pickups :+ left,
-            nextId: sky.nextId + 1,
-            events: sky.events + [craftEvent("boom", it), craftEvent("drop", it)],
+        // A downed craft always leaves something behind: a squad only for the
+        // last of it, and a thief what it took.
+        val rest = sky.ufos /> filter(fn(other) { other.id != it.id })
+        if (ufo.traitsOf(it.kind).squad && any(rest, fn(other) { other.kind == it.kind })) {
+            sky + {ufos: rest, events: sky.events :+ craftEvent("boom", it)}
+        } else {
+            val drawn = pickupNamed(rng, sky.nextId, it.x, it.y)
+            val left = if (it.cargo == "") { drawn } else { drawn + {kind: it.cargo} }
+            sky + {
+                ufos: rest,
+                pickups: sky.pickups :+ left,
+                nextId: sky.nextId + 1,
+                events: sky.events + [craftEvent("boom", it), craftEvent("drop", it)],
+            }
         }
     }
 }
@@ -690,9 +697,81 @@ val doze = fn(rng:random.Generator, both:Both, ship:Ship):Both {
     craft /> reduce(cleared, fn(so, it) { so + {sky: hurt(rng, so.sky, it + {hp: 1}, 1)} })
 }
 
+/** What a craft makes for: the ship, or for a thief the nearest power-up. */
+val aim = fn(it:ufo.Ufo, pickups:list<Pickup>, ship:ufo.Target):ufo.Target {
+    if (it.kind != "thief") {
+        ship
+    } else {
+        // With nothing to take, or something taken, straight on.
+        val ahead = {x: wrap(it.x + it.vx * 50, width), y: wrap(it.y + it.vy * 50, height), vx: 0, vy: 0}
+        val away = fn(to:Pickup):num {
+            math.hypot(apart(it.x, to.x, width), apart(it.y, to.y, height))
+        }
+        if (it.cargo != "" || len(pickups) == 0) {
+            ahead
+        } else {
+            val near = sort(pickups, fn(a, b) { away(a) < away(b) })[0]
+            {x: near.x, y: near.y, vx: 0, vy: 0}
+        }
+    }
+}
+
+/** Each thief with room takes a power-up it reaches, unless the ship has it. */
+val rob = fn(sky:Sky, ship:Ship):Sky {
+    sky.ufos /> filter(fn(it) { it.kind == "thief" && it.cargo == "" }) /> reduce(sky, fn(so:Sky, it:ufo.Ufo):Sky {
+        val reach = ufo.traitsOf(it.kind).radius + pickupRadius
+        val found = find(so.pickups, fn(to) {
+            touching(it.x, it.y, to.x, to.y, reach) && !touching(ship.x, ship.y, to.x, to.y, shipRadius + pickupRadius)
+        })
+        match found {
+            nil => so
+            loot:Pickup => so + {
+                pickups: so.pickups /> filter(fn(other) { other.id != loot.id }),
+                // Then it is off, and soon gone.
+                ufos: so.ufos /> map(fn(other:ufo.Ufo):ufo.Ufo {
+                    if (other.id == it.id) {
+                        other + {cargo: loot.kind, age: math.max(other.age, ufo.traitsOf(other.kind).life - 300)}
+                    } else {
+                        other
+                    }
+                }),
+                events: so.events :+ craftEvent("stolen", it),
+            }
+        }
+    })
+}
+
 /** How many craft may be about at once, and which kinds, by wave. */
 val craftFor = fn(wave:num):list<str> {
     if (wave == 1) { ["drifter"] } else if (wave == 2) { ["drifter", "gunner"] } else { ["drifter", "gunner", "hunter"] }
+}
+
+/**
+ * What may arrive next. From wave 4 there are guests too, rarer than the
+ * regulars: a squad only to an empty sky, and a thief only if there is loot.
+ */
+val arrivals = fn(wave:num, alone:bool, loot:bool):list<str> {
+    val regulars = craftFor(wave)
+    if (wave < 4) {
+        regulars
+    } else {
+        regulars + regulars +
+            (if (alone) { ["darts", "marchers"] } else { [] }) +
+            (if (alone && wave >= 6) { ["serpent"] } else { [] }) +
+            (if (loot) { ["thief"] } else { [] })
+    }
+}
+
+/** `state` with `name` just arrived across the field: see `ufo.arriving`. */
+export val summon = fn(state:State, name:str):State {
+    val rng = random.generator(state.rng)
+    val new = ufo.arriving(
+        rng, state.nextId, name, wrap(state.ship.x + width / 2, width), rng.float() * height,
+    )
+    state + {
+        ufos: state.ufos + new, nextId: state.nextId + len(new), rng: rng.state(),
+        events: state.events :+ craftEvent("ufo", new[0]),
+    }
 }
 
 /** Anything solid the ship may run into. */
@@ -817,8 +896,8 @@ export val step = fn(state:State, asking:Input):State {
     }
     val hits = shots /> reduce(start, fn(acc, shot) { strike(rng, acc, shot, stats.damage) })
     val target = {x: ship.x, y: ship.y, vx: ship.vx, vy: ship.vy}
-    val sky:Sky = {
-        ufos: state.ufos /> map(fn(it) { ufo.move(it, target, stats.pace) })
+    val adrift:Sky = {
+        ufos: state.ufos /> map(fn(it) { ufo.move(it, aim(it, state.pickups, target), stats.pace) })
             /> filter(fn(it) { it.age < ufo.traitsOf(it.kind).life }),
         shots: [],
         pickups: state.pickups /> map(float) /> filter(fn(it) { it.life > 0 })
@@ -835,6 +914,7 @@ export val step = fn(state:State, asking:Input):State {
             }),
         nextId: hits.nextId, events: hits.events,
     }
+    val sky = rob(adrift, ship)
     val shot:Both = {hits: hits, sky: hits.shots /> reduce(sky, fn(acc, it) { shootDown(rng, acc, it, stats.damage) })}
     val zapped = if (firing && stats.lightning) {
         aimed /> reduce(shot, fn(so, turned:num) {
@@ -864,7 +944,11 @@ export val step = fn(state:State, asking:Input):State {
     })
 
     // Craft shoot, but not at a ship that cannot yet be hit.
-    val ready = fn(it:ufo.Ufo):bool { it.cooldown == 0 && ship.safe == 0 && !gone }
+    // Only the first of a squad shoots, so that they do not all at once.
+    val speaks = fn(it:ufo.Ufo):bool {
+        !ufo.traitsOf(it.kind).squad || !any(fought.ufos, fn(other) { other.kind == it.kind && other.id < it.id })
+    }
+    val ready = fn(it:ufo.Ufo):bool { it.cooldown == 0 && ship.safe == 0 && !gone && speaks(it) }
     val volley = fought.ufos /> filter(ready) /> reduce([], fn(so:list<ufo.Bolt>, it:ufo.Ufo) {
         so + ufo.volley(rng, it, target)
     })
@@ -924,15 +1008,15 @@ export val step = fn(state:State, asking:Input):State {
             val bumped = rammed + {events: rammed.events :+ shipEvent("bump", ship)}
             match find(bumped.ufos, fn(it) { it.id == body.craft }) {
                 nil => bumped
-                // A hunter is dealt with below.
-                it:ufo.Ufo => if (it.kind == "hunter") { bumped } else { hurt(rng, bumped, it, 1) }
+                // What rams is dealt with below.
+                it:ufo.Ufo => if (ufo.traitsOf(it.kind).rams) { bumped } else { hurt(rng, bumped, it, 1) }
             }
         }
     }
-    // A hunter that rams the ship blows up. Against a shield it counts as shot
+    // A hunter or a dart that rams the ship blows up. Against a shield it counts as shot
     // down; taking the ship with it, it scores and leaves nothing.
     val blown:Sky = solid /> reduce(struck, fn(so:Sky, body:Body):Sky {
-        match find(so.ufos, fn(it) { it.id == body.craft && it.kind == "hunter" }) {
+        match find(so.ufos, fn(it) { it.id == body.craft && ufo.traitsOf(it.kind).rams }) {
             nil => so
             it:ufo.Ufo => if (ship.shielded) {
                 hurt(rng, so, it + {hp: 1}, 1)
@@ -985,7 +1069,8 @@ export val step = fn(state:State, asking:Input):State {
     val timer = if (waiting) { state.ufoTimer - 1 } else { state.ufoTimer }
     val due = waiting && timer <= 0
     val arrival = if (due) {
-        [ufo.arrive(rng, afterField, rng.pick(craftFor(wave)), wrap(after.x + width / 2, width), rng.float() * height)]
+        val name = rng.pick(arrivals(wave, len(blown.ufos) == 0, len(blown.pickups) > 0))
+        ufo.arriving(rng, afterField, name, wrap(after.x + width / 2, width), rng.float() * height)
     } else {
         []
     }
@@ -996,7 +1081,8 @@ export val step = fn(state:State, asking:Input):State {
         (if (cleared) { [shipEvent("cleared", after)] } else { [] }) +
         (if (begins) { [shipEvent("wave", after)] } else { [] }) +
         (boss /> map(fn(it) { craftEvent("boss", it) })) +
-        (arrival /> map(fn(it) { craftEvent("ufo", it) }))
+        // A squad is announced once.
+        (if (len(arrival) > 0) { [craftEvent("ufo", arrival[0])] } else { [] })
 
     // Score: every kill of the step, times the combo they bring it to.
     val worth = happened /> map(fn(it:Event) { score.points(it.kind, it.size, it.what) })
@@ -1015,7 +1101,7 @@ export val step = fn(state:State, asking:Input):State {
         ship: after,
         shots: fought.shots,
         rocks: rocks + fresh,
-        nextId: if (due) { afterField + 1 } else { afterField },
+        nextId: afterField + len(arrival),
         wave: wave,
         crashes: if (crash) { state.crashes + 1 } else { state.crashes },
         powers: held,

@@ -154,6 +154,72 @@ val craftTextures = fn():map<str, arcade.Texture> {
     {
         bastion: bastionTexture(),
         stalker: stalkerTexture(),
+        // A forked fighter. Points east.
+        dart: arcade.picture(
+            [
+                "cc..............",
+                ".ccc............",
+                "..cccc..........",
+                "wwwwwwwww.......",
+                "....ggggggggg...",
+                "....gggggrrggggg",
+                "....ggggggggg...",
+                "wwwwwwwww.......",
+                "..cccc..........",
+                ".ccc............",
+                "cc..............",
+            ],
+            {c: 0x3a86ff, w: 0xd8d8e8, g: 0x8899bb, r: 0xff4d6d},
+        ),
+        // A squat machine with one visor, on a single jet.
+        marcher: arcade.picture(
+            [
+                "......gggg......",
+                "....gggggggg....",
+                "..gggggggggggg..",
+                "dggkkkkkkkkkkggd",
+                "dggkkkkyyykkkggd",
+                "dggkkkkkkkkkkggd",
+                "..gggggggggggg..",
+                "....gggggggg....",
+                "......dddd......",
+                ".......yy.......",
+            ],
+            {y: 0xffe66d, g: 0x80ff9f, k: 0x10002b, d: 0x2f9e5b},
+        ),
+        // One bead of a chain.
+        serpent: arcade.picture(
+            [
+                ".....oooooo.....",
+                "...oooooooooo...",
+                "..oowwoooooooo..",
+                ".oowwooooooooor.",
+                ".ooooooooooooorr",
+                "oooooooooooooorr",
+                "oooooooooooooorr",
+                ".ooooooooooooorr",
+                ".ooooooooooooor.",
+                "..oooooooooorr..",
+                "...rrrrrrrrrr...",
+                ".....rrrrrr.....",
+            ],
+            {o: 0xff9f1c, w: 0xfff3c4, r: 0xc75b12},
+        ),
+        // A domed saucer with a scoop underneath.
+        thief: arcade.picture(
+            [
+                "..........cccccc..........",
+                "........ccwwcccccc........",
+                ".......cwwcccccccccc......",
+                ".....ssssssssssssssss.....",
+                "..ssssyyssssyyssssyyssss..",
+                "ssssssssssssssssssssssssss",
+                "...dddddddddddddddddddd...",
+                "........dd......dd........",
+                ".......dd........dd.......",
+            ],
+            {c: 0x80ff9f, w: 0xffffff, s: 0xc0c8d8, y: 0xffd166, d: 0x6b7280},
+        ),
         // A flat saucer.
         drifter: arcade.picture(
             [

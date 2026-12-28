@@ -39,7 +39,7 @@ export val noKeys:Keys = {
  * run out) are for trying things; a game that uses them is not ranked. `save` is true on a step that changed `table`.
  */
 export type Flow = {|
-    mode: str, age: num, rng: num, beat: num, wave: num, kept: list<str>, endless: bool,
+    mode: str, age: num, rng: num, beat: num, wave: num, kept: list<str>, endless: bool, craft: str,
     game: sim.State, show: effects.Effects, table: list<scores.Entry>,
     name: list<num>, cursor: num, save: bool, sounds: list<sound.Cue>
 |}
@@ -51,16 +51,17 @@ val backdrop = fn(seed:num):sim.State {
 
 export val start = fn(
     seed:num, table:list<scores.Entry>, wave:num = 1, kept:list<str> = [], endless:bool = false,
+    craft:str = "",
 ):Flow {
     {
-        mode: "title", age: 0, rng: seed, beat: 0, wave: wave, kept: kept, endless: endless,
+        mode: "title", age: 0, rng: seed, beat: 0, wave: wave, kept: kept, endless: endless, craft: craft,
         game: backdrop(seed), show: effects.start(seed), table: table,
         name: [0, 0, 0], cursor: 0, save: false, sounds: [],
     }
 }
 
 export val ranked = fn(flow:Flow):bool {
-    flow.wave == 1 && len(flow.kept) == 0 && !flow.endless
+    flow.wave == 1 && len(flow.kept) == 0 && !flow.endless && flow.craft == ""
 }
 
 val seeded = fn(flow:Flow):[num, num] {
@@ -73,10 +74,15 @@ val to = fn(flow:Flow, mode:str):Flow {
     flow + {mode: mode, age: 0}
 }
 
+val opening = fn(flow:Flow, seed:num, mode:str, wave:num):sim.State {
+    val game = sim.newGame(seed, wave)
+    if (flow.craft == "" || mode != "play") { game } else { sim.summon(game, flow.craft) }
+}
+
 /** A new game, played by the player or the pilot. */
 val begin = fn(flow:Flow, mode:str, wave:num):Flow {
     val [seed, rng] = seeded(flow)
-    to(flow, mode) + {rng: rng, beat: 0, game: sim.newGame(seed, wave), show: effects.start(seed)}
+    to(flow, mode) + {rng: rng, beat: 0, game: opening(flow, seed, mode, wave), show: effects.start(seed)}
 }
 
 val title = fn(flow:Flow):Flow {

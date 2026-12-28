@@ -30,7 +30,7 @@ val shotAt = fn(x:num, y:num):sim.Shot {
 }
 
 val boss = fn(x:num, y:num, hp:num):ufo.Ufo {
-    {id: 60, kind: "bastion", hp: hp, full: 30, x: x, y: y, vx: 0, vy: 0, cooldown: 1000, age: 0}
+    {id: 60, kind: "bastion", hp: hp, full: 30, x: x, y: y, vx: 0, vy: 0, cooldown: 1000, age: 0, cargo: ""}
 }
 
 val with = fn(state:sim.State, names:list<str>):sim.State {
@@ -156,7 +156,7 @@ export val noPowerWorksWithoutAShip = fn() {
 }
 
 val hunter = fn(x:num, y:num):ufo.Ufo {
-    {id: 70, kind: "hunter", hp: 2, full: 2, x: x, y: y, vx: 0, vy: 0, cooldown: 1000, age: 0}
+    {id: 70, kind: "hunter", hp: 2, full: 2, x: x, y: y, vx: 0, vy: 0, cooldown: 1000, age: 0, cargo: ""}
 }
 
 @test

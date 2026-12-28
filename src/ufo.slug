@@ -8,25 +8,38 @@ val space = import("space")
 
 export type Traits = {|
     radius: num, hp: num, speed: num, turn: num, fireEvery: num,
-    boltSpeed: num, life: num, boss: bool
+    boltSpeed: num, life: num, boss: bool,
+    // A `squad` arrives together, one of it shooting at a time, and leaves one
+    // drop when the last is shot down. What `rams` blows up on the ship.
+    squad: bool, rams: bool
 |}
 
 export val kinds:map<str, Traits> = {
     // Weaves across the field and shoots roughly your way.
-    drifter: {radius: 9, hp: 1, speed: 1.2, turn: 0, fireEvery: 90, boltSpeed: 2.5, life: 1500, boss: false},
+    drifter: {radius: 9, hp: 1, speed: 1.2, turn: 0, fireEvery: 90, boltSpeed: 2.5, life: 1500, boss: false, squad: false, rams: false},
     // Keeps its distance and shoots where you will be.
-    gunner: {radius: 10, hp: 3, speed: 0.8, turn: 0, fireEvery: 120, boltSpeed: 3.5, life: 1500, boss: false},
+    gunner: {radius: 10, hp: 3, speed: 0.8, turn: 0, fireEvery: 120, boltSpeed: 3.5, life: 1500, boss: false, squad: false, rams: false},
     // Comes after you, but cannot turn sharply.
-    hunter: {radius: 9, hp: 2, speed: 1.6, turn: 0.028, fireEvery: 150, boltSpeed: 3, life: 2400, boss: false},
+    hunter: {radius: 9, hp: 2, speed: 1.6, turn: 0.028, fireEvery: 150, boltSpeed: 3, life: 2400, boss: false, squad: false, rams: true},
+    // Fighters that cross in a V, then turn on you.
+    dart: {radius: 8, hp: 1, speed: 1.7, turn: 0.02, fireEvery: 100, boltSpeed: 3, life: 1500, boss: false, squad: true, rams: true},
+    // A block that steps across and down, firing straight below.
+    marcher: {radius: 9, hp: 1, speed: 0.8, turn: 0, fireEvery: 70, boltSpeed: 2.5, life: 2100, boss: false, squad: true, rams: false},
+    // A winding chain: it does not shoot, it only gets in the way.
+    serpent: {radius: 8, hp: 1, speed: 1.3, turn: 0, fireEvery: 1000000, boltSpeed: 0, life: 1500, boss: false, squad: true, rams: false},
+    // Makes off with a power-up left lying.
+    thief: {radius: 12, hp: 4, speed: 1.4, turn: 0.06, fireEvery: 1000000, boltSpeed: 0, life: 1500, boss: false, squad: false, rams: false},
     // A boss: a slow fortress that fires rings of bolts.
-    bastion: {radius: 30, hp: 30, speed: 0.5, turn: 0, fireEvery: 100, boltSpeed: 2.2, life: 1000000, boss: true},
+    bastion: {radius: 30, hp: 30, speed: 0.5, turn: 0, fireEvery: 100, boltSpeed: 2.2, life: 1000000, boss: true, squad: false, rams: false},
     // A boss: follows you, firing fans that lead.
-    stalker: {radius: 24, hp: 36, speed: 0.9, turn: 0.015, fireEvery: 90, boltSpeed: 3.2, life: 1000000, boss: true},
+    stalker: {radius: 24, hp: 36, speed: 0.9, turn: 0.015, fireEvery: 90, boltSpeed: 3.2, life: 1000000, boss: true, squad: false, rams: false},
 }
 
 export type Ufo = {|
     id: num, kind: str, hp: num, x: num, y: num, vx: num, vy: num,
-    cooldown: num, age: num, full: num
+    cooldown: num, age: num, full: num,
+    // What a thief has made off with, or "".
+    cargo: str
 |}
 
 export type Bolt = {| x: num, y: num, vx: num, vy: num, life: num |}
@@ -48,7 +61,7 @@ export val arrive = fn(rng:random.Generator, id:num, kind:str, x:num, y:num, tou
     val hp = int(traits.hp * toughness)
     {
         id: id, kind: kind, hp: hp, full: hp, x: x, y: y,
-        vx: side * traits.speed, vy: 0, cooldown: traits.fireEvery, age: 0,
+        vx: side * traits.speed, vy: 0, cooldown: traits.fireEvery, age: 0, cargo: "",
     }
 }
 
@@ -87,6 +100,76 @@ val chase = fn(it:Ufo, traits:Traits, target:Target):Ufo {
     it + {vx: math.cos(heading) * traits.speed, vy: math.sin(heading) * traits.speed}
 }
 
+// How the followers of a serpent are spaced, and how it winds.
+val serpentGap = 11
+val serpentSwing = 1.1
+val serpentBend = 25
+
+/** Where each of a V sits: behind the leader, and to one side. */
+val vee:list<[num, num]> = [[0, 0], [22, -18], [22, 18], [44, -36], [44, 36]]
+
+/**
+ * What arrives under `name`, at (`x`, `y`) with ids from `id`: one craft, or a
+ * squad for "darts", "marchers" and "serpent".
+ */
+export val arriving = fn(rng:random.Generator, id:num, name:str, x:num, y:num):list<Ufo> {
+    match name {
+        "darts" => {
+            val first = arrive(rng, id, "dart", x, y)
+            val side = if (first.vx > 0) { 1 } else { -1 }
+            range(len(vee)) /> map(fn(i) {
+                first + {
+                    id: id + i, x: space.wrap(x - side * vee[i][0], space.width),
+                    y: space.wrap(y + vee[i][1], space.height),
+                }
+            })
+        }
+        "marchers" => {
+            val first = arrive(rng, id, "marcher", x, y)
+            range(8) /> map(fn(i) {
+                first + {
+                    id: id + i, vx: traitsOf("marcher").speed,
+                    x: space.wrap(x + (i % 4) * 28, space.width), y: space.wrap(y + int(i / 4) * 26, space.height),
+                }
+            })
+        }
+        "serpent" => {
+            val head = arrive(rng, id, "serpent", x, y)
+            range(7) /> map(fn(i) {
+                // Each starts where the head would have been, that long ago.
+                val age = 0 - i * serpentGap
+                head + {
+                    id: id + i, age: age,
+                    x: space.wrap(x + head.vx * age, space.width),
+                    y: space.wrap(y + serpentSwing * serpentBend * (1 - math.cos(age / serpentBend)), space.height),
+                }
+            })
+        }
+        _ => [arrive(rng, id, name, x, y)]
+    }
+}
+
+/** Holds its course with the rest, then breaks off after the target. */
+val wing = fn(it:Ufo, traits:Traits, target:Target):Ufo {
+    if (it.age < 240) { it } else { chase(it, traits, target) }
+}
+
+/** Across for a while, down a little, then back the other way. */
+val march = fn(it:Ufo, traits:Traits):Ufo {
+    val step = int(it.age) % 90
+    val way = if (int(it.age / 90) % 2 == 0) { 1 } else { -1 }
+    if (step >= 75) {
+        it + {vx: 0, vy: traits.speed}
+    } else {
+        it + {vx: way * traits.speed, vy: 0}
+    }
+}
+
+val wind = fn(it:Ufo, traits:Traits):Ufo {
+    val side = if (it.vx < 0) { -1 } else { 1 }
+    it + {vx: side * traits.speed, vy: serpentSwing * math.sin(it.age / serpentBend)}
+}
+
 /** One step on, or with a `pace` under 1, that much of one. */
 export val move = fn(it:Ufo, target:Target, pace:num = 1):Ufo {
     val full = traitsOf(it.kind)
@@ -95,6 +178,9 @@ export val move = fn(it:Ufo, target:Target, pace:num = 1):Ufo {
         "drifter" => weave(it, traits)
         "gunner" => standOff(it, traits, target)
         "bastion" => it + {vy: math.sin(it.age / 90) * traits.speed}
+        "dart" => wing(it, traits, target)
+        "marcher" => march(it, traits)
+        "serpent" => wind(it, traits)
         "stalker" => chase(it, if (angry(it)) { traits + {speed: traits.speed * 1.6} } else { traits }, target)
         _ => chase(it, traits, target)
     }
@@ -125,6 +211,7 @@ export val shoot = fn(rng:random.Generator, it:Ufo, target:Target):Bolt {
     val angle = match it.kind {
         "drifter" => space.toward(it.x, it.y, target.x, target.y) + rng.float() - 0.5
         "gunner" => lead(it, target)
+        "marcher" => math.pi / 2
         _ => space.toward(it.x, it.y, target.x, target.y)
     }
     {

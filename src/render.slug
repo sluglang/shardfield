@@ -130,18 +130,26 @@ val pickups = fn(assets:art.Art, all:list<sim.Pickup>):nil {
 }
 
 val craft = fn(assets:art.Art, all:list<ufo.Ufo>):nil {
+    // The first of a serpent is its head.
+    val head = all /> reduce(0, fn(first:num, it) {
+        if (it.kind == "serpent" && (first == 0 || it.id < first)) { it.id } else { first }
+    })
     each(all, fn(it) {
         val picture = must(assets.craft[it.kind], "no art for " + it.kind)
         // What chases turns to face where it goes, and the fortress spins. A
         // craft about to leave fades.
         val angle = match it.kind {
-            "hunter", "stalker" => math.degrees(math.atan2(it.vy, it.vx))
+            "hunter", "stalker", "dart" => math.degrees(math.atan2(it.vy, it.vx))
             "bastion" => it.age * 0.4
             _ => 0
         }
         val alpha = fading(ufo.traitsOf(it.kind).life - it.age)
         wrapped(it.x, it.y, ufo.traitsOf(it.kind).radius + 12, fn(x, y) {
-            arcade.draw(picture, x, y, {angle: angle, alpha: alpha})
+            arcade.draw(picture, x, y, {angle: angle, alpha: alpha, scale: if (it.id == head) { 1.4 } else { 1 }})
+            // A thief shows what it has.
+            if (it.cargo != "") {
+                arcade.draw(must(assets.pickups[it.cargo], "no art for " + it.cargo), x, y + 14, {alpha: alpha})
+            }
         })
     })
 }

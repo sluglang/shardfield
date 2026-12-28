@@ -11,6 +11,12 @@ You have three ships, and another every 40,000 points. Quick kills in a row
 multiply the score. Every fifth wave brings a boss. The best eight scores are
 kept in `scores.json`; wait on the title to watch the game play itself.
 
+From wave 4 there are guests too: a wing of fighters in a V, a block of
+marchers, a winding serpent (from wave 6) and a saucer that makes off with
+power-ups (shoot it to get them back). A squad leaves one drop, when the last of
+it goes. `--shardfield.craft=darts` (or `marchers`, `serpent`, `thief`) starts
+with one in the field.
+
 Power-ups drop from broken rocks now and then, and always from a downed craft.
 They stack: spread (three shots), rapid (twice the fire rate), pierce (shots go
 through), boost (faster thrust and turning), dynamo (the shield lasts longer and

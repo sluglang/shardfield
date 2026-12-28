@@ -147,6 +147,7 @@ val burst = fn(rng:random.Generator, tick:num, so:Burst, event:sim.Event):Burst 
             flashes: so.flashes :+ flash(sim.mineRange, 14, 0xff9f1c, 0),
             shake: math.max(so.shake, 2),
         }
+        "stolen" => so + {flashes: so.flashes :+ flash(26, 16, 0x80ff9f, 0)}
         "drone" => so + {flashes: so.flashes :+ flash(8, 5, 0x36f1cd, 0)}
         "ricochet" => so + {flashes: so.flashes :+ flash(10, 6, 0x80ff9f, 0)}
         "shield" => so + {flashes: so.flashes :+ flash(22, 10, 0x36f1cd, 0)}

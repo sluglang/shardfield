@@ -41,7 +41,16 @@ val main = fn() {
         flow.step(flow.start(5, [], 3, ["nova"]), flow.noKeys + {confirm: true}) ?? flow.start(5, []),
         flow.noKeys, 190,
     )
+    // Each guest, a little while after it arrives.
+    val guest = fn(name:str, count:num):flow.Flow {
+        val start = flow.start(9, [], 3, [], true, name)
+        run(flow.step(start, flow.noKeys + {confirm: true}) ?? start, flow.noKeys, count)
+    }
     val shots = [
+        ["darts", guest("darts", 90)],
+        ["marchers", guest("marchers", 110)],
+        ["serpent", guest("serpent", 160)],
+        ["thief", guest("thief", 100)],
         ["icons", icons + {game: icons.game + {pickups: laid}}],
         ["helpers", helped],
         ["nova", burst],
