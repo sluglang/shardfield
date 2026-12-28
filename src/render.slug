@@ -27,19 +27,20 @@ val rock = fn(assets:art.Art, it:sim.Rock):nil {
 
 val ship = fn(assets:art.Art, it:sim.Ship, tick:num):nil {
     val angle = math.degrees(it.angle)
-    // Blinks while it cannot be hit.
-    if (it.safe == 0 || (tick % 8) < 5) {
-        wrapped(it.x, it.y, 20, fn(x, y) {
-            if (it.thrusting && (tick % 4) < 3) {
-                arcade.draw(
-                    assets.flame,
-                    x - math.cos(it.angle) * 11, y - math.sin(it.angle) * 11,
-                    {angle: angle, add: true},
-                )
-            }
-            arcade.draw(assets.ship, x, y, {angle: angle})
-        })
-    }
+    // Pulses faintly while it cannot be hit. It never vanishes.
+    val alpha = if (it.safe > 0 && (tick % 20) < 10) { 110 } else { 255 }
+    // The flame breathes in length, and stays lit.
+    val length = 1 + 0.15 * math.sin(tick * 0.6)
+    wrapped(it.x, it.y, 20, fn(x, y) {
+        if (it.thrusting) {
+            arcade.draw(
+                assets.flame,
+                x - math.cos(it.angle) * 11, y - math.sin(it.angle) * 11,
+                {angle: angle, scaleX: length, alpha: alpha, add: true},
+            )
+        }
+        arcade.draw(assets.ship, x, y, {angle: angle, alpha: alpha})
+    })
 }
 
 export val draw = fn(assets:art.Art, state:sim.State):nil {

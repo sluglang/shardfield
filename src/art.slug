@@ -45,7 +45,7 @@ val rockTexture = fn(radius:num, tone:list<num>, phase:num):arcade.Texture {
             0x"00000000"
         } else {
             val light = 1 - 0.4 * (x + y) / radius
-            val grain = 1 + 0.12 * math.sin(x * 0.7 + phase) * math.sin(y * 0.9 - phase)
+            val grain = 1 + 0.08 * math.sin(x * 0.35 + phase) * math.sin(y * 0.45 - phase)
             val shade = if (from > edge - 1.5) { 1.45 } else { light * grain * 0.72 }
             byte(tone[0] * shade) + byte(tone[1] * shade) + byte(tone[2] * shade) + 0x"ff"
         }
@@ -53,7 +53,8 @@ val rockTexture = fn(radius:num, tone:list<num>, phase:num):arcade.Texture {
     val rows = range(side) /> map(fn(row) {
         range(side) /> reduce(0x"", fn(out:bytes, column) { out + pixel(column, row) })
     })
-    arcade.pixels(side, side, rows /> reduce(0x"", fn(out:bytes, line) { out + line }))
+    // Smoothed, so that edges do not crawl as the rock turns.
+    arcade.pixels(side, side, rows /> reduce(0x"", fn(out:bytes, line) { out + line }), true)
 }
 
 /** The key of the texture for a kind and size of rock. */
