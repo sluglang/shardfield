@@ -150,6 +150,39 @@ val stalkerTexture = fn():arcade.Texture {
     })
 }
 
+/**
+ * The marchers: two sorts, each in two poses of its walk, drawn in big square
+ * pixels. Keyed "marcher-<sort><pose>".
+ */
+val marcherTextures = fn():map<str, arcade.Texture> {
+    val pink = {a: 0xff6ad5, w: 0xffffff}
+    val green = {a: 0x80ff9f}
+    // A horned one-eye on three legs.
+    val cyclops = [
+        "a.........a",
+        "aa..aaa..aa",
+        ".aaaaaaaaa.",
+        ".aaa...aaa.",
+        ".aaa.w.aaa.",
+        "..aaaaaaa..",
+    ]
+    // A wide-eyed one with fangs and pincers.
+    val fangs = [
+        "...aaaaa...",
+        ".aaaaaaaaa.",
+        "aa..aaa..aa",
+        "aa..aaa..aa",
+        "aaaaaaaaaaa",
+        ".aa.a.a.aa.",
+    ]
+    {
+        "marcher-00": arcade.picture(cyclops + ["..a..a..a..", ".a...a...a."], pink),
+        "marcher-01": arcade.picture(cyclops + [".a...a...a.", "..a..a..a.."], pink),
+        "marcher-10": arcade.picture(fangs + ["aa.......aa", "a.........a"], green),
+        "marcher-11": arcade.picture(fangs + [".aa.....aa.", "..aa...aa.."], green),
+    }
+}
+
 val craftTextures = fn():map<str, arcade.Texture> {
     {
         bastion: bastionTexture(),
@@ -170,22 +203,6 @@ val craftTextures = fn():map<str, arcade.Texture> {
                 "cc..............",
             ],
             {c: 0x3a86ff, w: 0xd8d8e8, g: 0x8899bb, r: 0xff4d6d},
-        ),
-        // A squat machine with one visor, on a single jet.
-        marcher: arcade.picture(
-            [
-                "......gggg......",
-                "....gggggggg....",
-                "..gggggggggggg..",
-                "dggkkkkkkkkkkggd",
-                "dggkkkkyyykkkggd",
-                "dggkkkkkkkkkkggd",
-                "..gggggggggggg..",
-                "....gggggggg....",
-                "......dddd......",
-                ".......yy.......",
-            ],
-            {y: 0xffe66d, g: 0x80ff9f, k: 0x10002b, d: 0x2f9e5b},
         ),
         // One bead of a chain.
         serpent: arcade.picture(
@@ -402,7 +419,7 @@ export val load = fn():Art {
             [".rr.", "rwwr", "rwwr", ".rr."],
             {r: 0xff4d6d, w: 0xffd6de},
         ),
-        craft: craftTextures(),
+        craft: craftTextures() + marcherTextures(),
         pickups: pickupTextures(),
     }
 }

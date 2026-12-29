@@ -24,7 +24,7 @@ export val kinds:map<str, Traits> = {
     // Fighters that cross in a V, then turn on you.
     dart: {radius: 8, hp: 1, speed: 1.7, turn: 0.02, fireEvery: 100, boltSpeed: 3, life: 1500, boss: false, squad: true, rams: true},
     // A block that steps across and down, firing straight below.
-    marcher: {radius: 9, hp: 1, speed: 0.8, turn: 0, fireEvery: 70, boltSpeed: 2.5, life: 2100, boss: false, squad: true, rams: false},
+    marcher: {radius: 10, hp: 1, speed: 0.8, turn: 0, fireEvery: 70, boltSpeed: 2.5, life: 2100, boss: false, squad: true, rams: false},
     // A winding chain: it does not shoot, it only gets in the way.
     serpent: {radius: 8, hp: 1, speed: 1.3, turn: 0, fireEvery: 1000000, boltSpeed: 0, life: 1500, boss: false, squad: true, rams: false},
     // Makes off with a power-up left lying.
