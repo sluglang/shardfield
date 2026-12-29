@@ -90,64 +90,203 @@ val rockTextures = fn():map<str, arcade.Texture> {
     })
 }
 
-/** A boss, painted by `shade`, which is given the distance out and the bearing. */
-val bossTexture = fn(radius:num, shade:fn(num, num):bytes):arcade.Texture {
-    val side = int(radius) * 2 + 4
-    val pixel = fn(column:num, row:num):bytes {
-        val x = column - side / 2 + 0.5
-        val y = row - side / 2 + 0.5
-        shade(math.hypot(x, y) / radius, math.atan2(y, x))
+/**
+ * The bosses, in big square pixels, each in two poses keyed "<kind>-<pose>",
+ * and the queen's grubs.
+ */
+val bossTextures = fn():map<str, arcade.Texture> {
+    {
+        "bastion-0": arcade.picture(
+            [
+                "........ddddd........",
+                "....dd..dsdsd..dd....",
+                "....dsd.dsdsd.dsd....",
+                "....dssdsssssdssd....",
+                ".ddddsssssssssssdddd.",
+                ".dssssrrrrrrrrrssssd.",
+                "..dsrrrkkkkkkkrrrsd..",
+                "dddsrkkkwwwwwkkkrsddd",
+                "dsssrkkwyyyyywkkrsssd",
+                "dyysrkkwyoooywkkrsyyd",
+                "dsssrkkwyyyyywkkrsssd",
+                "dddsrkkkwwwwwkkkrsddd",
+                "..dsrrrkkkkkkkrrrsd..",
+                ".dssssrrrrrrrrrssssd.",
+                ".ddddsssssssssssdddd.",
+                "....dssdsssssdssd....",
+                "....dsd.dsdsd.dsd....",
+                "....dd..dsdsd..dd....",
+                "........ddddd........",
+            ],
+            {d: 0x7a1f3d, s: 0xb3405c, r: 0xff4d6d, k: 0x1a0010, w: 0xfff3c4, y: 0xffd166, o: 0xff7b39},
+        ),
+        "bastion-1": arcade.picture(
+            [
+                "........ddddd........",
+                "....dd..dsdsd..dd....",
+                "....dsd.dsdsd.dsd....",
+                "....dssdsssssdssd....",
+                ".ddddsssssssssssdddd.",
+                ".dssssrrrrrrrrrssssd.",
+                "..dsrrrkkkkkkkrrrsd..",
+                "dddsrkkkwwwwwkkkrsddd",
+                "dsssrkkwooooowkkrsssd",
+                "doosrkkwoyyyowkkrsood",
+                "dsssrkkwooooowkkrsssd",
+                "dddsrkkkwwwwwkkkrsddd",
+                "..dsrrrkkkkkkkrrrsd..",
+                ".dssssrrrrrrrrrssssd.",
+                ".ddddsssssssssssdddd.",
+                "....dssdsssssdssd....",
+                "....dsd.dsdsd.dsd....",
+                "....dd..dsdsd..dd....",
+                "........ddddd........",
+            ],
+            {d: 0x7a1f3d, s: 0xb3405c, r: 0xff4d6d, k: 0x1a0010, w: 0xfff3c4, y: 0xffd166, o: 0xff7b39},
+        ),
+        "stalker-0": arcade.picture(
+            [
+                "aa...............",
+                ".aaa.............",
+                "..aaaa...........",
+                "...aamaa.........",
+                "....aammaaa......",
+                ".....mmmmmmaa....",
+                "..ffmmmmmwwmmmm..",
+                ".fyfmmmmmwkmmmmmm",
+                "fyyfmmmmmmmmmmmmm",
+                ".fyfmmmmmwkmmmmmm",
+                "..ffmmmmmwwmmmm..",
+                ".....mmmmmmaa....",
+                "....aammaaa......",
+                "...aamaa.........",
+                "..aaaa...........",
+                ".aaa.............",
+                "aa...............",
+            ],
+            {a: 0xc084fc, m: 0x7b2cbf, w: 0xffffff, k: 0x10002b, f: 0xff7b39, y: 0xffe66d},
+        ),
+        "stalker-1": arcade.picture(
+            [
+                "aa...............",
+                ".aaa.............",
+                "..aaaa...........",
+                "...aamaa.........",
+                "....aammaaa......",
+                ".....mmmmmmaa....",
+                "..ffmmmmmwwmmmm..",
+                "ffy.mmmmmwkmmmmmm",
+                "fyyfmmmmmmmmmmmmm",
+                "ffy.mmmmmwkmmmmmm",
+                "..ffmmmmmwwmmmm..",
+                ".....mmmmmmaa....",
+                "....aammaaa......",
+                "...aamaa.........",
+                "..aaaa...........",
+                ".aaa.............",
+                "aa...............",
+            ],
+            {a: 0xc084fc, m: 0x7b2cbf, w: 0xffffff, k: 0x10002b, f: 0xff7b39, y: 0xffe66d},
+        ),
+        "queen-0": arcade.picture(
+            [
+                "..a...............a..",
+                "...a....aaaaa....a...",
+                "....a.aaaaaaaaa.a....",
+                ".....aaaaaaaaaaa.....",
+                "..aaaaawwaaawwaaaaa..",
+                ".aaaaawwkkakkwwaaaaa.",
+                "aa.aaaawwaaawwaaaa.aa",
+                "a..aaaaaaaaaaaaaaa..a",
+                "a.aaaaamamamamaaaaa.a",
+                "..aa.aaaaaaaaaaa.aa..",
+                ".aa...ggggggggg...aa.",
+                ".a..gggygggggyggg..a.",
+                "a...ggyyygggyyygg...a",
+                "a..ggggygggggygggg..a",
+                "....ggggggggggggg....",
+                ".....ggggggggggg.....",
+                ".......ggggggg.......",
+            ],
+            {a: 0x9d4edd, w: 0xffffff, k: 0x10002b, m: 0xff6ad5, g: 0x2f9e5b, y: 0xd9f99d},
+        ),
+        "queen-1": arcade.picture(
+            [
+                "..a...............a..",
+                "...a....aaaaa....a...",
+                "....a.aaaaaaaaa.a....",
+                ".....aaaaaaaaaaa.....",
+                "..aaaaawwaaawwaaaaa..",
+                ".aaaaawwkkakkwwaaaaa.",
+                "aa.aaaawwaaawwaaaa.aa",
+                "a..aaaaaaaaaaaaaaa..a",
+                "a.aaaaamamamamaaaaa.a",
+                "..aa.aaaaaaaaaaa.aa..",
+                "aa....ggggggggg....aa",
+                "a...gggygggggyggg...a",
+                ".a..ggyyygggyyygg..a.",
+                ".a.ggggygggggygggg.a.",
+                "....ggggggggggggg....",
+                ".....ggggggggggg.....",
+                ".......ggggggg.......",
+            ],
+            {a: 0x9d4edd, w: 0xffffff, k: 0x10002b, m: 0xff6ad5, g: 0x2f9e5b, y: 0xd9f99d},
+        ),
+        "maw-0": arcade.picture(
+            [
+                ".......bbbbbbb.......",
+                "....bbbbbbbbbbbbb....",
+                "..bbbbbbbbbbbbbbbbb..",
+                ".bbbbbbbbbbbbbbbbbbb.",
+                ".bbkkkkbbbbbbbkkkkbb.",
+                "bbkkrrrkbbbbbkrrrkkbb",
+                "bbkkrykkbbbbbkkyrkkbb",
+                "bbbkkkkbbbkbbbkkkkbbb",
+                "bbbbbbbbbkkkbbbbbbbbb",
+                ".bbbbbbbbbbbbbbbbbbb.",
+                "..bbtbtbtbtbtbtbtbb..",
+                "..btbtbtbtbtbtbtbtb..",
+                "..bbbbbbbbbbbbbbbbb..",
+                "...bbbbbbbbbbbbbbb...",
+                "....bbbbbbbbbbbbb....",
+                ".....................",
+                ".....................",
+            ],
+            {b: 0xd8cfc0, k: 0x140a14, r: 0xff3b3b, y: 0xffd166, t: 0xffffff},
+        ),
+        "maw-1": arcade.picture(
+            [
+                ".......bbbbbbb.......",
+                "....bbbbbbbbbbbbb....",
+                "..bbbbbbbbbbbbbbbbb..",
+                ".bbbbbbbbbbbbbbbbbbb.",
+                ".bbkkkkbbbbbbbkkkkbb.",
+                "bbkkrrrkbbbbbkrrrkkbb",
+                "bbkkrykkbbbbbkkyrkkbb",
+                "bbbkkkkbbbkbbbkkkkbbb",
+                "bbbbbbbbbkkkbbbbbbbbb",
+                ".bbbbbbbbbbbbbbbbbbb.",
+                "..bbtbtbtbtbtbtbtbb..",
+                "..bkkkkkkkkkkkkkkkb..",
+                "..bkkkrrrrrrrrrkkkb..",
+                "..bkkrrryyyyyrrrkkb..",
+                "..btbtbtbtbtbtbtbtb..",
+                "..bbbbbbbbbbbbbbbbb..",
+                "....bbbbbbbbbbbbb....",
+            ],
+            {b: 0xd8cfc0, k: 0x140a14, r: 0xff3b3b, y: 0xffd166, t: 0xffffff},
+        ),
+        "grub": arcade.picture(
+            [
+                ".aaaaa.",
+                "aakakaa",
+                "aaaaaaa",
+                ".aaaaa.",
+                "a.a.a.a",
+            ],
+            {a: 0xd9f99d, k: 0x10002b},
+        ),
     }
-    val rows = range(side) /> map(fn(row) {
-        range(side) /> reduce(0x"", fn(out:bytes, column) { out + pixel(column, row) })
-    })
-    arcade.pixels(side, side, rows /> reduce(0x"", fn(out:bytes, line) { out + line }), true)
-}
-
-val rgb = fn(red:num, green:num, blue:num):bytes {
-    byte(red) + byte(green) + byte(blue) + 0x"ff"
-}
-
-/** A ringed fortress with eight teeth round a bright core. */
-val bastionTexture = fn():arcade.Texture {
-    bossTexture(32, fn(out, turn) {
-        val tooth = math.cos(turn * 8) > 0.3
-        if (out > 1 || (out > 0.86 && !tooth)) {
-            0x"00000000"
-        } else if (out > 0.7) {
-            rgb(201, 72, 91)
-        } else if (out > 0.55) {
-            rgb(70, 30, 52)
-        } else if (out > 0.3) {
-            val rib = if (math.cos(turn * 4) > 0.8) { 1.5 } else { 1 }
-            rgb(130 * rib, 52 * rib, 80 * rib)
-        } else {
-            rgb(255, 230 - out * 300, 109)
-        }
-    })
-}
-
-/** A swept wing with one eye, pointing east. */
-val stalkerTexture = fn():arcade.Texture {
-    bossTexture(27, fn(out, turn) {
-        val off = math.abs(turn)
-        // Long at the nose and the two wing tips.
-        val nose = math.max(0, math.cos(off))
-        val wing = math.max(0, math.cos(off - 2.3))
-        val sharp = wing * wing * wing * wing
-        val edge = 0.45 + 0.55 * nose * nose * nose * nose * nose * nose + 0.55 * sharp * sharp * wing * wing
-        if (out > edge) {
-            0x"00000000"
-        } else if (out > edge - 0.09) {
-            rgb(255, 77, 109)
-        } else if (out < 0.14) {
-            rgb(16, 0, 43)
-        } else if (out < 0.3) {
-            rgb(255, 255, 255)
-        } else {
-            rgb(123, 44, 191)
-        }
-    })
 }
 
 /**
@@ -185,8 +324,6 @@ val marcherTextures = fn():map<str, arcade.Texture> {
 
 val craftTextures = fn():map<str, arcade.Texture> {
     {
-        bastion: bastionTexture(),
-        stalker: stalkerTexture(),
         // A forked fighter. Points east.
         dart: arcade.picture(
             [
@@ -419,7 +556,7 @@ export val load = fn():Art {
             [".rr.", "rwwr", "rwwr", ".rr."],
             {r: 0xff4d6d, w: 0xffd6de},
         ),
-        craft: craftTextures() + marcherTextures(),
+        craft: craftTextures() + marcherTextures() + bossTextures(),
         pickups: pickupTextures(),
     }
 }

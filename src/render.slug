@@ -137,18 +137,31 @@ val craft = fn(assets:art.Art, all:list<ufo.Ufo>):nil {
     each(all, fn(it) {
         // Marchers walk, a pose every half second, the sorts in turn.
         val marching = it.kind == "marcher"
-        val key = if (marching) { "marcher-${it.id % 2}${int(it.age / 30) % 2}" } else { it.kind }
+        val boss = ufo.traitsOf(it.kind).boss
+        // A boss moves faster in anger. The maw's pose is its jaws, open just
+        // before it fires.
+        val pose = if (it.kind == "maw") {
+            if (it.cooldown < 35) { 1 } else { 0 }
+        } else {
+            int(it.age / (if (ufo.angry(it)) { 12 } else { 30 })) % 2
+        }
+        val key = if (marching) {
+            "marcher-${it.id % 2}${int(it.age / 30) % 2}"
+        } else if (boss) {
+            "${it.kind}-$pose"
+        } else {
+            it.kind
+        }
         val picture = must(assets.craft[key], "no art for " + key)
         // What chases turns to face where it goes, and the fortress spins. A
         // craft about to leave fades.
         val angle = match it.kind {
             "hunter", "stalker", "dart" => math.degrees(math.atan2(it.vy, it.vx))
-            "bastion" => it.age * 0.4
             _ => 0
         }
         val alpha = fading(ufo.traitsOf(it.kind).life - it.age)
         wrapped(it.x, it.y, ufo.traitsOf(it.kind).radius + 12, fn(x, y) {
-            arcade.draw(picture, x, y, {angle: angle, alpha: alpha, scale: if (marching) { 2 } else if (it.id == head) { 1.4 } else { 1 }})
+            arcade.draw(picture, x, y, {angle: angle, alpha: alpha, scale: if (boss) { 4 } else if (marching || it.kind == "grub") { 2 } else if (it.id == head) { 1.4 } else { 1 }})
             // A thief shows what it has.
             if (it.cargo != "") {
                 arcade.draw(must(assets.pickups[it.cargo], "no art for " + it.cargo), x, y + 14, {alpha: alpha})
@@ -172,7 +185,14 @@ val bosses = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
             })
             val colour = if (ufo.angry(it)) { 0xff9f1c } else { 0xff4d6d }
             wrapped(it.x, it.y, traits.radius * 2, fn(x, y) {
-                glow(assets, x, y, traits.radius * 1.8, colour, 90 + 50 * struck)
+                glow(assets, x, y, traits.radius * 1.8, colour, 40 + 70 * struck)
+                // The fortress has lights going round it.
+                if (it.kind == "bastion") {
+                    each(range(6), fn(i:num) {
+                        val angle = it.age / 40 + i * math.pi / 3
+                        glow(assets, x + math.cos(angle) * 50, y + math.sin(angle) * 50, 8, 0xffd166, 200)
+                    })
+                }
             })
         }
     })

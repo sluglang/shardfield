@@ -522,9 +522,9 @@ export val theThiefTakesAPowerUpAndGivesItBack = fn() {
 
 @test
 export val eachCraftScoresItsOwn = fn() {
-    val worth = ["drifter", "gunner", "hunter", "dart", "marcher", "serpent", "thief", "bastion", "stalker", "other"]
+    val worth = ["drifter", "gunner", "hunter", "dart", "marcher", "serpent", "thief", "bastion", "stalker", "queen", "maw", "grub", "other"]
         /> map(fn(kind) { score.points("boom", 0, kind) })
-    test.assertEqual(worth, [500, 750, 1000, 150, 100, 150, 1000, 5000, 5000, 0])
+    test.assertEqual(worth, [500, 750, 1000, 150, 100, 150, 1000, 5000, 5000, 5000, 5000, 50, 0])
 }
 
 @test
@@ -538,4 +538,30 @@ export val theNextInASquadDoesNotAnswerAtOnce = fn() {
     val killed = sim.step(after + {bolts: [], shots: [shotAt(leader.x + leader.vx, leader.y, false)]}, sim.idle)
     test.assertEqual(len(killed.ufos), 4)
     test.assertEqual(killed.bolts, [])
+}
+
+@test
+export val fourBossesTakeTurns = fn() {
+    val at = fn(wave:num):str { sim.newGame(1, wave).ufos[0].kind }
+    test.assertEqual([at(5), at(10), at(15), at(20), at(25)], ["bastion", "stalker", "queen", "maw", "bastion"])
+}
+
+@test
+export val theQueenHatchesGrubsUpToAFew = fn() {
+    val start = world() + {ship: world().ship + {safe: 100000}}
+    val queen = craftAt("queen", 100, 100)
+    val once = steps(start + {ufos: [queen]}, sim.idle, sim.broodEvery)
+    test.assertEqual(len(of(once, "grub")), 2)
+    val later = steps(start + {ufos: [queen]}, sim.idle, sim.broodEvery * 3)
+    test.assertTrue(len(of(later, "grub")) <= sim.broodMax)
+    val ids = later.ufos /> map(fn(it) { it.id })
+    test.assertTrue(all(ids, fn(id) { len(ids /> filter(fn(other) { other == id })) == 1 }))
+}
+
+@test
+export val aGrubLeavesNothing = fn() {
+    val start = world() + {ufos: [craftAt("grub", 100, 100)], shots: [shotAt(100, 100, false)]}
+    val after = sim.step(start, sim.idle)
+    test.assertEqual(after.ufos, [])
+    test.assertEqual(after.pickups, [])
 }

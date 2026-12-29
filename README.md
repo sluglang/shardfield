@@ -8,7 +8,8 @@ charge. P or Tab pauses. Escape pauses too, goes back to the title from there,
 and quits at the title.
 
 You have three ships, and another every 40,000 points. Quick kills in a row
-multiply the score. Every fifth wave brings a boss. The best eight scores are
+multiply the score. Every fifth wave brings a boss: the Bastion, the Stalker, the Hive Queen
+and the Maw, in turn. The best eight scores are
 kept in `scores.json`; wait on the title to watch the game play itself.
 
 From wave 4 there are guests too: a wing of fighters in a V, a block of

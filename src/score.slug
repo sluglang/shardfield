@@ -24,7 +24,8 @@ export val points = fn(kind:str, size:num, what:str):num {
             "marcher" => 100
             "serpent" => 150
             "thief" => 1000
-            "bastion", "stalker" => 5000
+            "grub" => 50
+            "bastion", "stalker", "queen", "maw" => 5000
             _ => 0
         }
         _ => 0

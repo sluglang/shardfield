@@ -6,6 +6,7 @@ val {filter, map, range, reduce} = import("slug.std")
 val math = import("slug.math")
 val random = import("slug.random")
 val sim = import("sim")
+val ufo = import("ufo")
 
 export val limit = 400
 export val maxShake = 6
@@ -147,6 +148,7 @@ val burst = fn(rng:random.Generator, tick:num, so:Burst, event:sim.Event):Burst 
             flashes: so.flashes :+ flash(sim.mineRange, 14, 0xff9f1c, 0),
             shake: math.max(so.shake, 2),
         }
+        "brood" => so + {flashes: so.flashes :+ flash(24, 18, 0xd9f99d, 0)}
         "stolen" => so + {flashes: so.flashes :+ flash(26, 16, 0x80ff9f, 0)}
         "drone" => so + {flashes: so.flashes :+ flash(8, 5, 0x36f1cd, 0)}
         "ricochet" => so + {flashes: so.flashes :+ flash(10, 6, 0x80ff9f, 0)}
@@ -174,7 +176,7 @@ val burst = fn(rng:random.Generator, tick:num, so:Burst, event:sim.Event):Burst 
         "ufo" => so + {flashes: so.flashes :+ flash(40, 30, 0xff4d6d, 0)}
         "hit" => so + {flashes: so.flashes :+ flash(18, 8, 0xffffff, event.id)}
         "boss" => so + {flashes: so.flashes :+ flash(90, 45, 0xff4d6d, 0), shake: math.max(so.shake, 4)}
-        "boom", "wreck" => if (event.what == "bastion" || event.what == "stalker") {
+        "boom", "wreck" => if (ufo.traitsOf(event.what).boss) {
             so + {
                 particles: so.particles + spray(rng, tick, around + {
                     count: 160, speed: 6, life: 80, size: 3, colours: [0xff4d6d, 0xffd166, 0xffffff, 0x9bf6ff],
@@ -233,7 +235,13 @@ export val step = fn(effects:Effects, game:sim.State):Effects {
     val banner = game.events /> reduce("", fn(words:str, event) {
         match event.kind {
             "wave" => "WAVE ${game.wave}"
-            "boss" => "BOSS"
+            "boss" => match event.what {
+                "bastion" => "THE BASTION"
+                "stalker" => "THE STALKER"
+                "queen" => "THE HIVE QUEEN"
+                "maw" => "THE MAW"
+                _ => "BOSS"
+            }
             "cleared" => "WAVE CLEAR"
             "extra" => "EXTRA SHIP"
             _ => words

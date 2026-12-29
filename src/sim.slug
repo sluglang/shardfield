@@ -70,6 +70,12 @@ export val magnetPull = 3
 export val lullTime = 150
 // Every wave of this many has a boss.
 export val bossEvery = 5
+// Bosses, in the order they take turns.
+export val bosses = ["bastion", "stalker", "queen", "maw"]
+// How often the queen hatches, angry or not, and the most grubs at once.
+export val broodEvery = 260
+export val angryBroodEvery = 170
+export val broodMax = 4
 export val maxRocks = 9
 
 /** What tells one kind of rock from another. */
@@ -203,7 +209,7 @@ val bossFor = fn(rng:random.Generator, id:num, wave:num, ship:Ship):list<ufo.Ufo
     if (bossWave(wave)) {
         val times = int(wave / bossEvery)
         // They take turns, and each pair is tougher than the last.
-        val kind = if (times % 2 == 1) { "bastion" } else { "stalker" }
+        val kind = bosses[(times - 1) % len(bosses)]
         val toughness = 1 + 0.5 * int((times - 1) / 2)
         [ufo.arrive(rng, id, kind, wrap(ship.x + width / 2, width), wrap(ship.y + height / 2, height), toughness)]
     } else {
@@ -488,7 +494,10 @@ val hurt = fn(rng:random.Generator, sky:Sky, it:ufo.Ufo, force:num):Sky {
         // A downed craft always leaves something behind: a squad only for the
         // last of it, and a thief what it took.
         val rest = sky.ufos /> filter(fn(other) { other.id != it.id })
-        if (ufo.traitsOf(it.kind).squad && any(rest, fn(other) { other.kind == it.kind })) {
+        // Grubs leave nothing, or the queen would be a fountain of power-ups.
+        val bare = it.kind == "grub" ||
+            (ufo.traitsOf(it.kind).squad && any(rest, fn(other) { other.kind == it.kind }))
+        if (bare) {
             sky + {ufos: rest, events: sky.events :+ craftEvent("boom", it)}
         } else {
             val drawn = pickupNamed(rng, sky.nextId, it.x, it.y)
@@ -1078,7 +1087,25 @@ export val step = fn(state:State, asking:Input):State {
         []
     }
 
+    // The queen hatches a pair when her time comes round, up to a few.
+    val brooding = find(blown.ufos, fn(it) {
+        val every = if (ufo.angry(it)) { angryBroodEvery } else { broodEvery }
+        it.kind == "queen" && int(it.age / every) > int((it.age - stats.pace) / every)
+    })
+    val grubs = len(blown.ufos /> filter(fn(it) { it.kind == "grub" }))
+    val hatched:list<ufo.Ufo> = match brooding {
+        nil => []
+        queen:ufo.Ufo => if (gone || grubs >= broodMax) {
+            []
+        } else {
+            range(2) /> map(fn(i) {
+                ufo.arrive(rng, afterField + len(arrival) + i, "grub", wrap(queen.x - 20 + 40 * i, width), wrap(queen.y + 20, height))
+            })
+        }
+    }
+
     val happened = blown.events + collected +
+        (if (len(hatched) > 0) { [craftEvent("brood", hatched[0])] } else { [] }) +
         // A crash is where the ship was, not where it comes back.
         (if (crash) { [shipEvent("crash", ship)] } else { [] }) +
         (if (cleared) { [shipEvent("cleared", after)] } else { [] }) +
@@ -1104,13 +1131,13 @@ export val step = fn(state:State, asking:Input):State {
         ship: after,
         shots: fought.shots,
         rocks: rocks + fresh,
-        nextId: afterField + len(arrival),
+        nextId: afterField + len(arrival) + len(hatched),
         wave: wave,
         crashes: if (crash) { state.crashes + 1 } else { state.crashes },
         powers: held,
         pickups: pickups,
         mines: sprung.mines,
-        ufos: blown.ufos + boss + arrival,
+        ufos: blown.ufos + boss + arrival + hatched,
         bolts: if (crash) { [] } else { remaining },
         ufoTimer: if (due) { 600 + rng.below(300) } else { timer },
         score: total,
