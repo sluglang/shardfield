@@ -34,11 +34,11 @@ export val kinds:map<str, Traits> = {
     // A boss: drifts, spits, and hatches grubs.
     queen: {radius: 40, hp: 34, speed: 0.6, turn: 0, fireEvery: 110, boltSpeed: 2.6, life: 1000000, boss: true, squad: false, rams: false},
     // A boss: a skull that comes slowly on, and opens wide before it fires.
-    maw: {radius: 38, hp: 40, speed: 0.6, turn: 0.012, fireEvery: 130, boltSpeed: 2.8, life: 1000000, boss: true, squad: false, rams: false},
+    maw: {radius: 32, hp: 40, speed: 0.6, turn: 0.012, fireEvery: 130, boltSpeed: 2.8, life: 1000000, boss: true, squad: false, rams: false},
     // A boss: a slow fortress that fires rings of bolts.
     bastion: {radius: 40, hp: 30, speed: 0.5, turn: 0, fireEvery: 100, boltSpeed: 2.2, life: 1000000, boss: true, squad: false, rams: false},
     // A boss: follows you, firing fans that lead.
-    stalker: {radius: 32, hp: 36, speed: 0.9, turn: 0.015, fireEvery: 90, boltSpeed: 3.2, life: 1000000, boss: true, squad: false, rams: false},
+    stalker: {radius: 26, hp: 36, speed: 0.9, turn: 0.015, fireEvery: 90, boltSpeed: 3.2, life: 1000000, boss: true, squad: false, rams: false},
 }
 
 export type Ufo = {|

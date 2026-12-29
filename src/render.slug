@@ -138,12 +138,13 @@ val craft = fn(assets:art.Art, all:list<ufo.Ufo>):nil {
         // Marchers walk, a pose every half second, the sorts in turn.
         val marching = it.kind == "marcher"
         val boss = ufo.traitsOf(it.kind).boss
-        // A boss moves faster in anger. The maw's pose is its jaws, open just
-        // before it fires.
+        // A boss moves faster in anger, but the fortress's two poses differ only
+        // in colour, so it keeps its time lest it blink. The maw's pose is its
+        // jaws, open just before it fires.
         val pose = if (it.kind == "maw") {
             if (it.cooldown < 35) { 1 } else { 0 }
         } else {
-            int(it.age / (if (ufo.angry(it)) { 12 } else { 30 })) % 2
+            int(it.age / (if (ufo.angry(it) && it.kind != "bastion") { 12 } else { 30 })) % 2
         }
         val key = if (marching) {
             "marcher-${it.id % 2}${int(it.age / 30) % 2}"
@@ -185,7 +186,7 @@ val bosses = fn(assets:art.Art, state:sim.State, show:effects.Effects):nil {
             })
             val colour = if (ufo.angry(it)) { 0xff9f1c } else { 0xff4d6d }
             wrapped(it.x, it.y, traits.radius * 2, fn(x, y) {
-                glow(assets, x, y, traits.radius * 1.8, colour, 40 + 70 * struck)
+                glow(assets, x, y, traits.radius * 1.8, colour, 40 + 22 * struck)
                 // The fortress has lights going round it.
                 if (it.kind == "bastion") {
                     each(range(6), fn(i:num) {

@@ -1095,7 +1095,7 @@ export val step = fn(state:State, asking:Input):State {
     val grubs = len(blown.ufos /> filter(fn(it) { it.kind == "grub" }))
     val hatched:list<ufo.Ufo> = match brooding {
         nil => []
-        queen:ufo.Ufo => if (gone || grubs >= broodMax) {
+        queen:ufo.Ufo => if (gone || grubs + 2 > broodMax) {
             []
         } else {
             range(2) /> map(fn(i) {

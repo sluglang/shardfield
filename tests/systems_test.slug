@@ -565,3 +565,11 @@ export val aGrubLeavesNothing = fn() {
     test.assertEqual(after.ufos, [])
     test.assertEqual(after.pickups, [])
 }
+
+@test
+export val theQueenDoesNotHatchPastHerLimit = fn() {
+    val start = world() + {ship: world().ship + {safe: 100000}}
+    val grubs = range(3) /> map(fn(i) { craftAt("grub", 500, 40 + i * 30) + {id: 60 + i} })
+    val queen = craftAt("queen", 100, 100) + {age: sim.broodEvery - 1}
+    test.assertEqual(len(of(sim.step(start + {ufos: grubs :+ queen}, sim.idle), "grub")), 3)
+}
