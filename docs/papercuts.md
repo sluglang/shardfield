@@ -167,3 +167,10 @@ Would help:
   parameters; `slug-io-fs`'s docs list every signature.
 - Instead: unzipped the clutch from `~/.slug/repo` and read `arcade.slug`.
 - Would help: a signature list in the arcade docs.
+
+## 2026-12-28: `slug profile --help` (Slug 0.12.0)
+
+- Tried: `slug profile --help`, for its options.
+- Happened: `slug: cannot read --help: entity not found`, code `entry_read`.
+- Instead: the table in `.slug/docs/slug/reference/cli.md`.
+- Would help: printing the usage of `profile`.
