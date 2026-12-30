@@ -42,21 +42,29 @@ Some Slug to read it by:
 
 ![The modules in three groups: the shell, the screens, and the rules](/assets/diagrams/modules.svg)
 
-Use mostly flows downward. One exception: `flow`, in the middle, asks `sound` which cues a step calls for, and passes them up to `app` to play.
+Use mostly flows downward. The exception is `sound`: `flow` and `music` in the middle use its pure half, the choice of which cues to play, and only `app` plays them.
 
 The rules never call the arcade library. That is the line that matters: everything about how the game plays can run with no window.
 
-| Module | What it does |
-|---|---|
-| [`sim`](https://github.com/sluglang/shardfield/blob/master/src/sim.slug) | The state, and `step`, which advances it |
-| [`space`](https://github.com/sluglang/shardfield/blob/master/src/space.slug) | The field that wraps at its edges |
-| [`powers`](https://github.com/sluglang/shardfield/blob/master/src/powers.slug) | Power-up timers, and what they change |
-| [`ufo`](https://github.com/sluglang/shardfield/blob/master/src/ufo.slug) | How each craft and boss flies and shoots |
-| [`score`](https://github.com/sluglang/shardfield/blob/master/src/score.slug) | Points, combos and lives |
-| [`flow`](https://github.com/sluglang/shardfield/blob/master/src/flow.slug) | Title, demo, play, pause, game over, name entry |
-| [`effects`](https://github.com/sluglang/shardfield/blob/master/src/effects.slug) | Particles, flashes and shake, only for show |
-| [`render`](https://github.com/sluglang/shardfield/blob/master/src/render.slug) | Draws a state |
-| [`art`](https://github.com/sluglang/shardfield/blob/master/src/art.slug), [`sound`](https://github.com/sluglang/shardfield/blob/master/src/sound.slug), [`music`](https://github.com/sluglang/shardfield/blob/master/src/music.slug) | Pictures, sounds and tunes, made by code |
+| Module | What it does | Calls arcade |
+|---|---|---|
+| [`main`](https://github.com/sluglang/shardfield/blob/master/src/main.slug) | Picks the seed and starts |  |
+| [`app`](https://github.com/sluglang/shardfield/blob/master/src/app.slug) | Joins the parts to the arcade library | yes |
+| [`input`](https://github.com/sluglang/shardfield/blob/master/src/input.slug) | Turns keys into input | yes |
+| [`screens`](https://github.com/sluglang/shardfield/blob/master/src/screens.slug) | The words over each screen | yes |
+| [`render`](https://github.com/sluglang/shardfield/blob/master/src/render.slug) | Draws a state | yes |
+| [`art`](https://github.com/sluglang/shardfield/blob/master/src/art.slug) | Pictures, made by code | yes |
+| [`sound`](https://github.com/sluglang/shardfield/blob/master/src/sound.slug) | Sounds made by code, and which cues to play | yes |
+| [`flow`](https://github.com/sluglang/shardfield/blob/master/src/flow.slug) | Title, demo, play, pause, game over, name entry |  |
+| [`effects`](https://github.com/sluglang/shardfield/blob/master/src/effects.slug) | Particles, flashes and shake, only for show |  |
+| [`music`](https://github.com/sluglang/shardfield/blob/master/src/music.slug) | The tunes, as notes |  |
+| [`pilot`](https://github.com/sluglang/shardfield/blob/master/src/pilot.slug) | Plays the demo |  |
+| [`scores`](https://github.com/sluglang/shardfield/blob/master/src/scores.slug) | The high-score table and its file |  |
+| [`sim`](https://github.com/sluglang/shardfield/blob/master/src/sim.slug) | The state, and `step`, which advances it |  |
+| [`space`](https://github.com/sluglang/shardfield/blob/master/src/space.slug) | The field that wraps at its edges |  |
+| [`powers`](https://github.com/sluglang/shardfield/blob/master/src/powers.slug) | Power-up timers, and what they change |  |
+| [`ufo`](https://github.com/sluglang/shardfield/blob/master/src/ufo.slug) | How each craft and boss flies and shoots |  |
+| [`score`](https://github.com/sluglang/shardfield/blob/master/src/score.slug) | Points, combos and lives |  |
 
 ## The state
 
@@ -121,7 +129,7 @@ val firstHit = fn(rocks:list<Rock>, shot:Shot, i:num):Rock|nil {
 }
 ```
 
-Slug has no `for` or `while`. Usually you use `map`, `filter` or `reduce`. `recur` calls the function again without growing the stack. It is written out here because this runs for every pair of shot and rock.
+Slug has no `for` or `while`. Usually you use `map`, `filter` or `reduce`. `recur` calls the function again without growing the stack. Here it is written out by hand: `find` would call a closure for every rock, which costs more, and this runs for every pair of shot and rock.
 
 Then `strike` decides what becomes of the shot:
 
@@ -228,6 +236,8 @@ The [papercut log](https://github.com/sluglang/shardfield/blob/master/docs/paper
 
 ## Try it
 
+You need [Slug](https://github.com/sluglang/slug-rs/releases) 0.13.0 or later.
+
 ```sh
 git clone https://github.com/sluglang/shardfield
 cd shardfield
@@ -237,4 +247,4 @@ slug tests/all.slug              # test
 slug profile bench/step.slug     # where the time goes
 ```
 
-A good first change: in `src/score.slug`, give yourself more lives with `startingLives`, and run the tests to see which of them care.
+A good first change: in `src/score.slug`, raise `startingLives` from 3 to 9 and run the tests. Three of them fail, because they count on three ships.
