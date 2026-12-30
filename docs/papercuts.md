@@ -225,3 +225,11 @@ Would help:
   settings now go in `data/theme.toml`.
 - Setting `stylesheets` there replaced the `slug-docs` theme's own, leaving its
   header unstyled. We dropped the theme for a template of our own.
+
+## 2026-12-30: no one call to read a text file (slug-io-fs 0.11.2)
+
+- Tried: reading the website's page and the source files whole, in a test.
+- Happened: there is `readLine` and a `read` of at most some bytes at a time,
+  but nothing that returns a file's text.
+- Instead: a `recur` over `readLine`, collecting the lines.
+- Would help: `fs.readText(path)`.

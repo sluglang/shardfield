@@ -1,0 +1,67 @@
+// The "How it works" page quotes the code. Each `slug` block there starts with
+// the file it is from, and must still be found in it; `// ...` marks a gap.
+// Indentation is not compared.
+val test = import("slug.test")
+val fs = import("slug.io.fs")
+val {filter, map, reduce} = import("slug.std")
+val {indexOf, join, split, startsWith, trim} = import("slug.string")
+
+val lines = fn(path:str):list<str> {
+    val file = fs.openRead(path)
+    defer fs.close(file)
+    val rest = fn(all:list<str>):list<str> {
+        match fs.readLine(file) {
+            nil => all
+            line:str => recur(all :+ line)
+        }
+    }
+    rest([])
+}
+
+// Each line trimmed, with a newline either side so that only whole lines match.
+val plain = fn(all:list<str>):str {
+    "\n" + join(all /> map(trim), "\n") + "\n"
+}
+
+type Blocks = {| open: bool, lines: list<str>, done: list<list<str>> |}
+
+val blocks = fn(page:list<str>):list<list<str>> {
+    val none:Blocks = {open: false, lines: [], done: []}
+    val read = page /> reduce(none, fn(so:Blocks, line:str):Blocks {
+        if (!so.open) {
+            so + {open: line == "```slug", lines: []}
+        } else if (line == "```") {
+            so + {open: false, done: so.done :+ so.lines}
+        } else {
+            so + {lines: so.lines :+ line}
+        }
+    })
+    read.done
+}
+
+// Whether `parts` are all in `source`, one after another.
+val inOrder = fn(source:str, parts:list<str>):bool {
+    if (len(parts) == 0) {
+        true
+    } else {
+        match indexOf(source, parts[0]) {
+            nil => false
+            // The closing newline is left, to open the next part.
+            at:num => recur(source[at + len(parts[0]) - 1:], parts[1:])
+        }
+    }
+}
+
+@test
+export val theExcerptsMatchTheSource = fn() {
+    val all = blocks(lines("website/content/how-it-works.md"))
+    test.assertTrue(len(all) > 0, "no excerpts were found")
+    all /> map(fn(block:list<str>) {
+        test.assertTrue(startsWith(block[0], "// "), "no file named above: ${block[0]}")
+        val path = block[0][3:]
+        val quoted = plain(block[1:])
+        val parts = split(quoted, "\n// ...\n") /> filter(fn(it) { trim(it) != "" })
+            /> map(fn(it) { "\n" + trim(it) + "\n" })
+        test.assertTrue(inOrder(plain(lines(path)), parts), "$path no longer has:$quoted")
+    })
+}

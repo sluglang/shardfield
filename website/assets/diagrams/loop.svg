@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="560" viewBox="0 0 480 560" font-family="ui-monospace,Menlo,Consolas,monospace" role="img">
+<title>One frame: keys become the next state, and the state is drawn</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ffd166"/></marker></defs>
+<rect width="480" height="560" rx="8" fill="#10132a"/>
+<text x="20" y="30" font-size="13" fill="#9aa0c3" text-anchor="start" font-weight="400">update, 60 times a second</text>
+<rect x="100" y="44" width="280" height="56" rx="6" fill="#151935" stroke="#2a2f52" stroke-width="1.5"/><text x="240.0" y="68.0" font-size="15" fill="#9ff3ff" text-anchor="middle" font-weight="700">input.keys</text><text x="240.0" y="87.0" font-size="12" fill="#9aa0c3" text-anchor="middle" font-weight="400">what is held and pressed</text>
+<path d="M240 100V124" fill="none" stroke="#ffd166" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="100" y="126" width="280" height="56" rx="6" fill="#151935" stroke="#2a2f52" stroke-width="1.5"/><text x="240.0" y="150.0" font-size="15" fill="#9ff3ff" text-anchor="middle" font-weight="700">flow.step</text><text x="240.0" y="169.0" font-size="12" fill="#9aa0c3" text-anchor="middle" font-weight="400">which screen is up</text>
+<path d="M240 182V206" fill="none" stroke="#ffd166" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="100" y="208" width="280" height="56" rx="6" fill="#151935" stroke="#ffd166" stroke-width="1.5"/><text x="240.0" y="232.0" font-size="15" fill="#9ff3ff" text-anchor="middle" font-weight="700">sim.step</text><text x="240.0" y="251.0" font-size="12" fill="#9aa0c3" text-anchor="middle" font-weight="400">the rules: next State</text>
+<path d="M240 264V288" fill="none" stroke="#ffd166" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="100" y="290" width="280" height="56" rx="6" fill="#151935" stroke="#2a2f52" stroke-width="1.5"/><text x="240.0" y="314.0" font-size="15" fill="#9ff3ff" text-anchor="middle" font-weight="700">effects.step, sound.cues</text><text x="240.0" y="333.0" font-size="12" fill="#9aa0c3" text-anchor="middle" font-weight="400">read what happened</text>
+<path d="M240 346V370" fill="none" stroke="#ffd166" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="100" y="372" width="280" height="56" rx="6" fill="#151935" stroke="#2a2f52" stroke-width="1.5"/><text x="240.0" y="396.0" font-size="15" fill="#9ff3ff" text-anchor="middle" font-weight="700">sound.play</text><text x="240.0" y="415.0" font-size="12" fill="#9aa0c3" text-anchor="middle" font-weight="400">the new Flow is kept</text>
+<path d="M20 444H460" stroke="#2a2f52" stroke-dasharray="5 5"/>
+<text x="20" y="464" font-size="13" fill="#9aa0c3" text-anchor="start" font-weight="400">draw</text>
+<path d="M240 428V478" fill="none" stroke="#ffd166" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="100" y="480" width="280" height="56" rx="6" fill="#151935" stroke="#2a2f52" stroke-width="1.5"/><text x="240.0" y="504.0" font-size="15" fill="#9ff3ff" text-anchor="middle" font-weight="700">screens.draw, render.draw</text><text x="240.0" y="523.0" font-size="12" fill="#9aa0c3" text-anchor="middle" font-weight="400">read the Flow, change nothing</text>
+<path d="M100 508H60V72H98" fill="none" stroke="#ffd166" stroke-width="1.5" marker-end="url(#a)"/>
+<text transform="rotate(-90 48 290)" x="48" y="290" font-size="12" fill="#9aa0c3" text-anchor="middle" font-weight="400">next frame</text>
+</svg>

@@ -23,3 +23,10 @@ body.home-page{margin:0;background:#0b0d1a;color:#dfe3f5;font:17px/1.6 system-ui
 .powers dt{font-weight:700;color:#ffd166}
 .powers dd{margin:0}
 @media (max-width:42rem){.powers{grid-template-columns:max-content 1fr}}
+.guide-page main{max-width:46rem}
+.guide-page h1{font-size:clamp(2.2rem,7vw,3.5rem)}
+.guide-page h2{margin-top:3rem}
+.guide-page img{max-width:30rem;margin:1.5rem auto;border:0}
+.guide-page :not(pre)>code{background:#151935;color:#e8ecff;padding:0 .2rem;border-radius:3px}
+.guide-page pre{background:#151935;color:#e8ecff;border:1px solid #2a2f52;border-radius:6px;padding:1rem;overflow-x:auto;font-size:.85rem;line-height:1.5}
+.guide-page pre code{background:transparent;color:inherit}

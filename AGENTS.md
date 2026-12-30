@@ -48,7 +48,9 @@ failures before changing the environment.
 - Website: `website/`, built with SSG 0.5.3 run by address (never `slug add`ed,
   or players would fetch it with the game); `.github/workflows/website.yml`
   has the command and publishes it. Its pictures come from `bench/shots.slug`
-  with `--shardfield.scale=2`.
+  with `--shardfield.scale=2`. `content/how-it-works.md` explains the code and
+  quotes it: `tests/page_test.slug` fails when a quoted block no longer matches
+  the file named on its first line. Change the page when the modules change.
 - Required configuration and sample values: none. `--shardfield.wave=N` starts
   at a later wave, and `--shardfield.power=a,b` keeps power-ups on,
   `--shardfield.unlimited=true` never runs out of lives, `--shardfield.craft=NAME`
