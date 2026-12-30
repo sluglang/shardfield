@@ -54,11 +54,7 @@ export type Bolt = {| x: num, y: num, vx: num, vy: num, life: num |}
 export type Target = {x: num, y: num, vx: num, vy: num}
 
 export val traitsOf = fn(kind:str):Traits {
-    kinds[kind] ?? missing(kind)
-}
-
-val missing = fn(kind:str):never {
-    throw Error(type = "shardfield.missing", msg = "no craft " + kind)
+    kinds[kind] ?? throw Error(type = "shardfield.missing", msg = "no craft " + kind)
 }
 
 export val arrive = fn(rng:random.Generator, id:num, kind:str, x:num, y:num, toughness:num = 1):Ufo {

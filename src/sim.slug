@@ -141,17 +141,15 @@ export val idle:Input = {
     left: false, right: false, thrust: false, fire: false, shield: false, teleport: false,
 }
 
-val missing = fn(what:str):never {
-    throw Error(type = "shardfield.missing", msg = "no " + what)
-}
-
 export val kindOf = fn(name:str):Kind {
-    kinds[name] ?? missing("rock kind " + name)
+    kinds[name] ?? throw Error(type = "shardfield.missing", msg = "no rock kind " + name)
 }
 
 /** Rock radius by size: 1 small, 2 medium, 3 large. */
 export val radiusOf = fn(size:num):num {
-    if (size == 1) { 9 } else if (size == 2) { 16 } else if (size == 3) { 28 } else { missing("rock size") }
+    if (size == 1) { 9 } else if (size == 2) { 16 } else if (size == 3) { 28 } else {
+        throw Error(type = "shardfield.missing", msg = "no rock size")
+    }
 }
 
 val newShip = fn(safe:num):Ship {

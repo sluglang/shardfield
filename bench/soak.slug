@@ -13,7 +13,7 @@ val main = fn() {
         // Odd seeds start at a boss, with a weapon to get through it.
         val wave = if (seed % 2 == 1) { 5 * (1 + seed % 3) } else { 1 }
         val start = sim.newGame(seed, wave) + {lives: 30}
-        val began = time.monotonicMs()
+        val began = time.monotonicNs()
         val last = range(steps) /> reduce(start, fn(game, i) {
             if (sim.over(game)) {
                 game
@@ -25,7 +25,7 @@ val main = fn() {
         println(
             "seed $seed from wave $wave: reached ${last.wave}, score ${last.score}, ",
             "${last.lives} lives left, ${len(last.ufos)} craft, ${len(last.bolts)} bolts, ",
-            "${time.monotonicMs() - began} ms",
+            "${int((time.monotonicNs() - began) / 1000000)} ms",
         )
     })
 }

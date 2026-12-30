@@ -8,13 +8,13 @@ val crowd = import("crowd")
 val main = fn() {
     val state = crowd.mixed()
     val count = 300
-    val began = time.monotonicMs()
+    val began = time.monotonicNs()
     val last = range(count) /> reduce(state, fn(previous, i) { sim.step(state, sim.idle) })
-    val took = (time.monotonicMs() - began) / count
+    val took = (time.monotonicNs() - began) / count / 1000000
     println("step: $took ms, ${len(last.rocks)} rocks, ${len(last.shots)} shots")
     val show = crowd.show()
-    val beganShow = time.monotonicMs()
+    val beganShow = time.monotonicNs()
     val shown = range(count) /> reduce(show, fn(previous, i) { effects.step(show, state) })
-    val tookShow = (time.monotonicMs() - beganShow) / count
+    val tookShow = (time.monotonicNs() - beganShow) / count / 1000000
     println("effects step: $tookShow ms, ${len(shown.particles)} particles")
 }

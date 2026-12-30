@@ -16,25 +16,25 @@ val repeats = 5
 val main = fn() {
     arcade.open("Shardfield bench", sim.width, sim.height, {colour: true, scale: 2})
     defer arcade.close()
-    val loading = time.monotonicMs()
+    val loading = time.monotonicNs()
     val assets = art.load()
-    println("load art: ${time.monotonicMs() - loading} ms")
-    val sounding = time.monotonicMs()
+    println("load art: ${(time.monotonicNs() - loading) / 1000000} ms")
+    val sounding = time.monotonicNs()
     sound.load()
-    println("load sounds: ${time.monotonicMs() - sounding} ms")
+    println("load sounds: ${(time.monotonicNs() - sounding) / 1000000} ms")
     val state = crowd.state()
     val show = crowd.show()
     val run = fn(left:num, spent:num):num {
         if (left == 0) {
             spent
         } else {
-            val began = time.monotonicMs()
+            val began = time.monotonicNs()
             each(range(repeats), fn(i) { render.draw(assets, state, show) })
-            val took = time.monotonicMs() - began
+            val took = time.monotonicNs() - began
             if (arcade.frame()) { recur(left - 1, spent + took) } else { spent }
         }
     }
-    println("draw: ${run(frames, 0) / (frames * repeats)} ms")
+    println("draw: ${run(frames, 0) / (frames * repeats) / 1000000} ms")
 
     // Whole frames as the game makes them, to see whether 60 a second holds.
     // The same crowded state each time, so that the load does not fall away.
@@ -47,7 +47,7 @@ val main = fn() {
         }
     }
     val count = 600
-    val began = time.monotonicMs()
+    val began = time.monotonicNs()
     whole(count)
-    println("$count whole frames: ${(time.monotonicMs() - began) / count} ms each (16.7 is 60 Hz)")
+    println("$count whole frames: ${(time.monotonicNs() - began) / count / 1000000} ms each (16.7 is 60 Hz)")
 }

@@ -1,6 +1,7 @@
 // The music, as notes: which instruments sound on a given step. The tunes are
 // the game's own. All pure.
 
+val math = import("slug.math")
 val {filter, map} = import("slug.std")
 val sound = import("sound")
 
@@ -37,17 +38,8 @@ val tunes:map<str, list<list<list<num>>>> = {
     ],
 }
 
-// `slug.math` has no power, so a semitone is applied as many times as needed.
-val semitone = 1.0594630943592953
-
 val ratio = fn(semitones:num):num {
-    if (semitones > 0) {
-        semitone * ratio(semitones - 1)
-    } else if (semitones < 0) {
-        ratio(semitones + 1) / semitone
-    } else {
-        1
-    }
+    math.pow(2, semitones / 12)
 }
 
 val note = fn(name:str, semitones:num, volume:num):sound.Cue {
