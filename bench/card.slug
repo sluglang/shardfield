@@ -1,0 +1,89 @@
+// Draws the social card, the picture shown when the site is shared, from the
+// game's own art: `slug bench/card.slug --shardfield.card=website/assets/card.png`
+// (opens a window briefly). 1280×640.
+val arcade = import("slug.arcade")
+val math = import("slug.math")
+val {each, map, range} = import("slug.std")
+val art = import("art")
+
+val width = 640
+val height = 320
+
+/** A scattered but fixed number from 0 to 1, for stars. */
+val scatter = fn(i:num, by:num):num {
+    ((i * by) % 997) / 997
+}
+
+val glow = fn(assets:art.Art, x:num, y:num, radius:num, tint:num, alpha:num):nil {
+    arcade.draw(assets.glow, x, y, {scale: radius / 32, tint: tint, alpha: alpha, add: true})
+}
+
+val rock = fn(assets:art.Art, key:str, x:num, y:num, scale:num, angle:num, alpha:num):nil {
+    arcade.draw(assets.rocks[key] ?? throw Error("no rock " + key), x, y, {scale: scale, angle: angle, alpha: alpha})
+}
+
+val boss = fn(assets:art.Art, key:str, x:num, y:num, scale:num, angle:num, alpha:num):nil {
+    arcade.draw(assets.craft[key] ?? throw Error("no craft " + key), x, y, {scale: scale, angle: angle, alpha: alpha})
+}
+
+val paint = fn(assets:art.Art):nil {
+    arcade.clear(0x0b0d1a)
+    // Two soft clouds of colour, one warm and one cool.
+    glow(assets, 520, 130, 320, 0x7b2d8e, 120)
+    glow(assets, 110, 290, 300, 0x1f5c8b, 120)
+    glow(assets, 430, 290, 180, 0xd1495b, 60)
+    each(range(170), fn(i) {
+        val size = if (i % 23 == 0) { 2 } else { 1 }
+        arcade.rect(scatter(i, 613) * width, scatter(i, 271) * height, size, size, 0xcfd8ff, {alpha: 60 + (i * 37) % 170})
+    })
+
+    // The queen looming, large and faint, behind everything else.
+    glow(assets, 535, 122, 150, 0xb04ee0, 120)
+    boss(assets, "queen-0", 535, 122, 6, 10, 255)
+
+    // Rocks cropped by the edges, the nearest largest.
+    rock(assets, "ember-3", 36, 296, 2.9, 20, 255)
+    rock(assets, "iron-3", 626, 292, 2.4, 75, 255)
+    rock(assets, "slate-3", 622, 6, 1.5, 140, 255)
+    rock(assets, "slate-2", 168, 278, 1.5, 33, 230)
+    rock(assets, "iron-1", 236, 250, 1.6, 190, 210)
+    rock(assets, "ember-1", 206, 302, 1.4, 260, 220)
+    rock(assets, "slate-1", 36, 196, 1.3, 15, 200)
+
+    // The ship climbing to the right, firing at the queen.
+    val x = 312
+    val y = 254
+    val angle = -28
+    val way = math.radians(angle)
+    glow(assets, x - math.cos(way) * 40, y - math.sin(way) * 40, 46, 0xff9f1c, 200)
+    arcade.draw(assets.flame, x - math.cos(way) * 44, y - math.sin(way) * 44, {angle: angle, scale: 4})
+    glow(assets, x, y, 70, 0x3a86c8, 150)
+    arcade.draw(assets.ship, x, y, {angle: angle, scale: 3.4})
+    each(range(5), fn(i) {
+        val far = 56 + i * 30
+        val sx = x + math.cos(way) * far
+        val sy = y + math.sin(way) * far
+        glow(assets, sx, sy, 20 - i * 2, 0xffe66d, 190)
+        arcade.draw(assets.shot, sx, sy, {scale: 2.6 - i * 0.25})
+    })
+
+    // The name, over a shadow of itself.
+    val name = "SHARDFIELD"
+    val size = 6
+    val left = 40
+    arcade.text(left + 4, 58, name, 0x3a86c8, size, {alpha: 190})
+    arcade.text(left, 54, name, 0xeafcff, size)
+    arcade.text(left + 2, 130, "AN ARCADE GAME WRITTEN IN SLUG", 0xffd166, 1)
+}
+
+val main = fn() {
+    val path = cfg("shardfield.card", "card.png")
+    arcade.open("Shardfield card", width, height, {colour: true, scale: 2})
+    defer arcade.close()
+    val assets = art.load()
+    paint(assets)
+    arcade.frame()
+    paint(assets)
+    arcade.frame()
+    arcade.screenshot(path, 2)
+}
