@@ -1,0 +1,69 @@
+name: Website
+
+# Publishes website/ to https://sluglang.github.io/shardfield/. A pull request
+# builds and checks the site, and publishes nothing. SSG is run from its
+# release on a released Slug, both pinned.
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/website.yml
+      - website/**
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/website.yml
+      - website/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.event.pull_request.number || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SSG: https://github.com/sluglang/ssg/releases/download/v0.5.3/ssg-0.5.3.clutch#sha256=f271fe74b0ab0ba6d3966bbee471f8360697710c3ed28e710fc2860e3e14057e
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install Slug
+        run: |
+          cd "$RUNNER_TEMP"
+          slug=slug-0.13.0-linux-x86_64
+          curl --fail --location --retry 3 --remote-name \
+            "https://github.com/sluglang/slug-rs/releases/download/v0.13.0/$slug.tar.gz"
+          echo "5971dbf78911db678b753a9325ca1056c7a8b54cce7c539b9d2919f291a01e33  $slug.tar.gz" |
+            sha256sum --check --strict
+          tar -xzf "$slug.tar.gz"
+          echo "SLUG_HOME=$RUNNER_TEMP/$slug" >> "$GITHUB_ENV"
+      - name: Check and build the site
+        run: |
+          "$SLUG_HOME/bin/slug" run "$SSG" check --project website
+          "$SLUG_HOME/bin/slug" run "$SSG" build --project website
+      - name: Package the site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: website/dist
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -214,3 +214,14 @@ Would help:
 - `slug.std.map` shows as `[interpreted]` in own time (4.6% in the soak) with
   no reason under "left interpreted".
 - Docs search finds the guide for "profiling" but not for "profiler".
+
+## 2026-12-29: packing a release and building a site (Slug 0.13.0, SSG 0.5.3)
+
+- Worked well: `slug pack .` needed no setup, packed the same bytes twice, and
+  the archive ran headless from an empty folder, options and all.
+- Worked well: `slug run <address>#sha256=...` builds the site with no install.
+- A `site.toml` in the shape Crawl uses (SSG 0.4.0) fails with
+  `content.brand_mark: unknown property`; the message does not say the theme's
+  settings now go in `data/theme.toml`.
+- Setting `stylesheets` there replaced the `slug-docs` theme's own, leaving its
+  header unstyled. We dropped the theme for a template of our own.

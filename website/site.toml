@@ -1,0 +1,15 @@
+[site]
+url = "https://sluglang.github.io/shardfield/"
+title = "Shardfield"
+description = "An original arcade shooter in a field of breaking rocks, written in Slug."
+language = "en"
+
+[defaults]
+template = "home"
+
+[features]
+search = false
+sitemap = true
+
+[content]
+readme_index = true

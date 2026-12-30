@@ -1,6 +1,14 @@
 # Shardfield
 
-An original arcade game written in Slug. See [BRIEF.md](BRIEF.md).
+An original arcade game written in Slug. See the
+[website](https://sluglang.github.io/shardfield/) for pictures, or
+[BRIEF.md](BRIEF.md) for what it set out to be.
+
+With Slug 0.13.0 or later, play the newest release:
+
+```sh
+slug run https://github.com/sluglang/shardfield/releases/latest/download/shardfield.clutch
+```
 
 Space starts a game. Arrows or WASD to turn and thrust, space to fire. Hold
 Down or S for the shield; tap Left Shift or E to teleport. Both spend the same

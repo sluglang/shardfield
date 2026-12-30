@@ -1,5 +1,6 @@
 name = "shardfield"
 version = "0.1.0"
+requires-slug = "0.13"
 
 [dependencies.slug-io-fs]
 url = "https://github.com/sluglang/slug-rs/releases/download/v0.11.2/slug-io-fs-0.11.2.clutch"

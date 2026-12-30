@@ -1,0 +1,25 @@
+body.home-page{margin:0;background:#0b0d1a;color:#dfe3f5;font:17px/1.6 system-ui,sans-serif}
+.home-page nav{display:flex;justify-content:flex-end;gap:1.25rem;max-width:62rem;margin:0 auto;padding:1rem 1.25rem;font-size:.9rem}
+.home-page footer{max-width:62rem;margin:0 auto;padding:1.5rem 1.25rem 3rem;border-top:1px solid #2a2f52;color:#9aa0c3;font-size:.9rem}
+.home-page main{max-width:62rem;margin:0 auto;padding:0 1.25rem 4rem}
+.home-page main section{margin-top:3.5rem}
+.home-page h1{font:700 clamp(2.8rem,9vw,5.5rem)/1 ui-monospace,Menlo,monospace;letter-spacing:.06em;text-transform:uppercase;color:#9ff3ff;margin:0 0 1rem}
+.home-page h2{font-family:ui-monospace,Menlo,monospace;color:#9ff3ff;border-bottom:1px solid #2a2f52;padding-bottom:.4rem}
+.home-page a{color:#ffd166}
+.intro{text-align:center}
+.pitch{font-size:1.2rem;max-width:40rem;margin:0 auto 1.5rem}
+.home-page a.go{display:inline-block;padding:.65rem 1.2rem;margin:.25rem;border:1px solid #ffd166;border-radius:4px;background:#ffd166;color:#1a1400;font-weight:700;text-decoration:none}
+.home-page a.go.quiet{background:transparent;color:#ffd166}
+.home-page figure{margin:1.5rem 0 0}
+.home-page img{display:block;width:100%;height:auto;border:1px solid #2a2f52;border-radius:6px}
+.home-page figcaption{color:#9aa0c3;font-size:.85rem;margin-top:.4rem;text-align:center}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(20rem,1fr));gap:0 1.25rem}
+.home-page pre{background:#151935;color:#e8ecff;border:1px solid #2a2f52;border-radius:6px;padding:1rem;overflow-x:auto}
+.home-page p code,.home-page th code{background:#151935;color:#e8ecff}
+.home-page kbd{border:1px solid #4a517d;border-radius:3px;padding:0 .35rem;font-size:.85em}
+.home-page table{border-collapse:collapse;width:100%;display:block;overflow-x:auto}
+.home-page th,.home-page td{text-align:left;padding:.45rem 1.5rem .45rem 0;border-bottom:1px solid #20244a;background:transparent}
+.powers{display:grid;grid-template-columns:repeat(2,max-content 1fr);gap:.35rem 1.2rem}
+.powers dt{font-weight:700;color:#ffd166}
+.powers dd{margin:0}
+@media (max-width:42rem){.powers{grid-template-columns:max-content 1fr}}

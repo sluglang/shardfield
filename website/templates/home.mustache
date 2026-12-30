@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="{{site.language}}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Shardfield, an arcade shooter written in Slug</title>
+    <meta name="description" content="{{site.description}}">
+    <link rel="canonical" href="{{site.url}}">
+    <link rel="icon" type="image/svg+xml" href="{{site.base_path}}/assets/favicon.svg">
+    <link rel="stylesheet" href="{{site.base_path}}/assets/site.css">
+</head>
+<body class="home-page">
+<nav>
+    <a href="https://github.com/sluglang/shardfield">GitHub</a>
+    <a href="https://github.com/sluglang/shardfield/releases">Releases</a>
+    <a href="https://sluglang.org/">Slug</a>
+</nav>
+<main id="main">
+    <section class="intro">
+        <h1>Shardfield</h1>
+        <p class="pitch">Thrust, spin and shoot your way through a field of breaking rocks, with sixteen power-ups that stack and a boss every fifth wave.</p>
+        <p><a class="go" href="#play">How to play it</a> <a class="go quiet" href="https://github.com/sluglang/shardfield">Source</a></p>
+        <figure class="wide">
+            <img src="{{site.base_path}}/assets/shots/helpers.png" width="1280" height="720" alt="The ship with a drone and mines, among glowing rocks and shots">
+            <figcaption>Five power-ups at once, switched on for the picture.</figcaption>
+        </figure>
+    </section>
+
+    <section id="play">
+        <h2>Play it</h2>
+        <p>Install <a href="https://github.com/sluglang/slug-rs/releases">Slug</a> 0.13.0 or later, then run:</p>
+<pre><code>slug run https://github.com/sluglang/shardfield/releases/latest/download/shardfield.clutch</code></pre>
+        <p>That fetches the newest release and opens a window. It is built for macOS on Apple silicon, Linux on x86_64 and aarch64, and Windows on x86_64. There is no build for Intel Macs, and so far it has only been played on Apple silicon.</p>
+        <p>The best eight scores are kept in <code>scores.json</code> in the folder you run it from.</p>
+    </section>
+
+    <section>
+        <h2>Controls</h2>
+        <table>
+            <tr><th>Turn and thrust</th><td>Arrows or <kbd>W</kbd> <kbd>A</kbd> <kbd>D</kbd></td></tr>
+            <tr><th>Fire, and start</th><td><kbd>Space</kbd></td></tr>
+            <tr><th>Shield (hold)</th><td><kbd>Down</kbd> or <kbd>S</kbd></td></tr>
+            <tr><th>Teleport</th><td><kbd>Left Shift</kbd> or <kbd>E</kbd></td></tr>
+            <tr><th>Pause</th><td><kbd>P</kbd> or <kbd>Tab</kbd></td></tr>
+            <tr><th>Back, then quit</th><td><kbd>Esc</kbd></td></tr>
+        </table>
+        <p>The shield and the teleport spend the same charge. You have three ships and another every 40,000 points, and quick kills in a row multiply the score.</p>
+    </section>
+
+    <section>
+        <h2>Power-ups</h2>
+        <p>They drop from broken rocks now and then, and always from a downed craft. They stack, and a crash loses them.</p>
+        <dl class="powers">
+            <dt>Spread</dt><dd>Three shots</dd>
+            <dt>Rapid</dt><dd>Twice the fire rate</dd>
+            <dt>Pierce</dt><dd>Shots go through</dd>
+            <dt>Boost</dt><dd>Faster thrust and turning</dd>
+            <dt>Dynamo</dt><dd>A longer shield that recharges faster</dd>
+            <dt>Lightning</dt><dd>A short beam in place of shots</dd>
+            <dt>Bounce</dt><dd>Shots ricochet, lightning leaps on</dd>
+            <dt>Dozer</dt><dd>A front blade that destroys what it touches</dd>
+            <dt>Homing</dt><dd>Shots curve toward what is ahead</dd>
+            <dt>Double</dt><dd>Hits twice as hard</dd>
+            <dt>Nova</dt><dd>One blast all round, clearing enemy fire</dd>
+            <dt>Stasis</dt><dd>Rocks, craft and their fire at half speed</dd>
+            <dt>Drone</dt><dd>A companion that fires at what is nearest</dd>
+            <dt>Magnet</dt><dd>Pickups come to you</dd>
+            <dt>Rear</dt><dd>A gun behind too</dd>
+            <dt>Mines</dt><dd>Laid behind you</dd>
+        </dl>
+    </section>
+
+    <section>
+        <h2>Visitors</h2>
+        <p>Saucers hunt you, and from wave 4 there are guests: a wing of fighters, a block of marchers, a serpent and a thief that makes off with power-ups.</p>
+        <div class="pair">
+            <figure><img loading="lazy" src="{{site.base_path}}/assets/shots/marchers.png" width="1280" height="720" alt="A block of small green and pink creatures beside the rocks"><figcaption>Marchers</figcaption></figure>
+            <figure><img loading="lazy" src="{{site.base_path}}/assets/shots/serpent.png" width="1280" height="720" alt="An orange segmented serpent winding across the field"><figcaption>The serpent</figcaption></figure>
+        </div>
+    </section>
+
+    <section>
+        <h2>Bosses</h2>
+        <p>Every fifth wave brings one, in turn: the Bastion, the Stalker, the Hive Queen and the Maw.</p>
+        <div class="pair">
+            <figure><img loading="lazy" src="{{site.base_path}}/assets/shots/bastion.png" width="1280" height="720" alt="A red armoured fortress filling the sky with shots"><figcaption>The Bastion</figcaption></figure>
+            <figure><img loading="lazy" src="{{site.base_path}}/assets/shots/stalker.png" width="1280" height="720" alt="A purple winged hunter closing on the ship"><figcaption>The Stalker</figcaption></figure>
+            <figure><img loading="lazy" src="{{site.base_path}}/assets/shots/queen.png" width="1280" height="720" alt="A large purple and green insect queen with a health bar"><figcaption>The Hive Queen</figcaption></figure>
+            <figure><img loading="lazy" src="{{site.base_path}}/assets/shots/title.png" width="1280" height="720" alt="The title screen with the high-score table"><figcaption>And the title, waiting for you</figcaption></figure>
+        </div>
+    </section>
+
+    <section>
+        <h2>Options</h2>
+        <p>Add these after the address. A game started with any of them is not scored in the table.</p>
+        <table>
+            <tr><th><code>--shardfield.wave=5</code></th><td>Start at a later wave</td></tr>
+            <tr><th><code>--shardfield.power=lightning,bounce</code></th><td>Keep power-ups on</td></tr>
+            <tr><th><code>--shardfield.unlimited=true</code></th><td>Never run out of ships</td></tr>
+            <tr><th><code>--shardfield.craft=serpent</code></th><td>Start with a guest in the field</td></tr>
+        </table>
+    </section>
+
+    <section>
+        <h2>Why it exists</h2>
+        <p>Shardfield is also a test of the <a href="https://sluglang.org/">Slug</a> language on something larger and faster than a tutorial. Its art and sound are made by code, and the <a href="https://github.com/sluglang/shardfield/blob/master/docs/papercuts.md">papercut log</a> records where Slug got in the way.</p>
+    </section>
+</main>
+<footer>An original arcade game, written in Slug. MIT licensed.</footer>
+</body>
+</html>

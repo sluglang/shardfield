@@ -43,6 +43,12 @@ failures before changing the environment.
   window for a few seconds). `slug bench/soak.slug` flies long games headless;
   `slug bench/shots.slug --shardfield.shots=DIR` writes a picture of each
   screen.
+- Release: `sh scripts/prepare-release.sh` writes the archives and checksums to
+  `dist/release/`. Raise `version` in `project.toml` first.
+- Website: `website/`, built with SSG 0.5.3 run by address (never `slug add`ed,
+  or players would fetch it with the game); `.github/workflows/website.yml`
+  has the command and publishes it. Its pictures come from `bench/shots.slug`
+  with `--shardfield.scale=2`.
 - Required configuration and sample values: none. `--shardfield.wave=N` starts
   at a later wave, and `--shardfield.power=a,b` keeps power-ups on,
   `--shardfield.unlimited=true` never runs out of lives, `--shardfield.craft=NAME`
