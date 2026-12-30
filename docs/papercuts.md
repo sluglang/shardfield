@@ -174,3 +174,15 @@ Would help:
 - Happened: `slug: cannot read --help: entity not found`, code `entry_read`.
 - Instead: the table in `.slug/docs/slug/reference/cli.md`.
 - Would help: printing the usage of `profile`.
+
+## 2026-12-29: moving to Slug 0.13.0
+
+- Smooth: `slug init --sync`, then `slug remove` and `slug add` for each pin.
+  No source changed; 101 tests passed on the old pins and the new.
+- Fixed since we logged them, going by the changelog: `??` may be followed by
+  `throw`, `slug.math` has `floor`, `pow` and friends, and the profiling guide
+  is in `slug docs`. The game still uses its own workarounds.
+- `slug-arcade` 0.12.1 still pins `slug-core` 0.12.0. `slug deps tree` says so
+  and uses the project's 0.13.0; we saw no trouble from it.
+- The disk filled up part way through, from outside the project; nothing was
+  lost.
