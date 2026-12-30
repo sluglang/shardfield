@@ -37,6 +37,7 @@ See BRIEF.md for what to record.
   no types here, because it does not compile`, with the real cause at the end.
 - Instead: `slug.std`'s `must`, or a function returning `never`.
 - Would help: a message saying `throw` is not an expression.
+- Resolved: Slug 0.13.0: `?? throw` works, and a module that does not compile now reports its own error and line.
 
 ## 2026-12-28: frame time at milestone 1 (Apple silicon, Slug 0.12.0)
 
@@ -45,6 +46,7 @@ See BRIEF.md for what to record.
   5.6 ms of the 8 ms budget, before particles. GPU time in `frame` not counted.
 - Making nine rock textures pixel by pixel in `load`: 31 ms.
 - Would help: a clock finer than a whole millisecond for timing.
+- Resolved: Slug 0.13.0: `slug.time` has `monotonicNs`.
 
 ## 2026-12-28: worked well
 
@@ -119,6 +121,7 @@ Would help:
   whether to do anything about them.
 - Searching the docs (`slug docs mcp`) for "profiler" found no page. The guide
   is only linked, on GitHub; `.slug/docs/` has one table row in `cli.md`.
+- Resolved: in part, Slug 0.13.0: closures show as `q.work.<fn #0>`, and the profiling guide is in `.slug/docs/slug/reference/profiling.md`. The other points were not rechecked.
 
 ## 2026-12-28: piping output into `head` raises an error
 
@@ -127,6 +130,7 @@ Would help:
   Broken pipe (os error 32)``, code `native`, with a source excerpt.
 - Instead: read the whole output.
 - Would help: ending quietly on a closed pipe, as command line tools do.
+- Resolved: Slug 0.13.0: ends quietly with status 141.
 
 ## 2026-12-28: a line cannot start with `+` (Slug 0.12.0)
 
@@ -151,6 +155,7 @@ Would help:
 - Instead: multiplying by the twelfth root of two once per semitone.
 - Would help: `pow`, `exp`, `log` and `floor` in `slug.math`, and the cause
   first in the message.
+- Resolved: Slug 0.13.0: `pow`, `exp`, `log` and `floor` are there, and the cause comes first.
 
 ## 2026-12-28: `loop` has no volume (slug-arcade 0.12.0)
 
@@ -159,6 +164,7 @@ Would help:
 - Instead: music as short instrument samples played as notes from a pure
   sequencer, which also pauses with the game and shows in the headless log.
 - Would help: a `Mix` on `loop`.
+- Resolved: slug-arcade 0.12.1: `loop` takes `volume` and `pitch`.
 
 ## 2026-12-28: the arcade docs give no signatures (slug-arcade 0.12.0)
 
@@ -167,6 +173,7 @@ Would help:
   parameters; `slug-io-fs`'s docs list every signature.
 - Instead: unzipped the clutch from `~/.slug/repo` and read `arcade.slug`.
 - Would help: a signature list in the arcade docs.
+- Resolved: slug-arcade 0.12.1: the docs end with a list of signatures.
 
 ## 2026-12-28: `slug profile --help` (Slug 0.12.0)
 
@@ -174,15 +181,12 @@ Would help:
 - Happened: `slug: cannot read --help: entity not found`, code `entry_read`.
 - Instead: the table in `.slug/docs/slug/reference/cli.md`.
 - Would help: printing the usage of `profile`.
+- Resolved: Slug 0.13.0: prints the usage.
 
 ## 2026-12-29: moving to Slug 0.13.0
 
 - Smooth: `slug init --sync`, then `slug remove` and `slug add` for each pin.
   No source changed; 101 tests passed on the old pins and the new.
-- Fixed since we logged them, going by the changelog: `??` may be followed by
-  `throw`, `slug.math` has `floor`, `pow` and friends, and the profiling guide
-  is in `slug docs`. The game still uses its own workarounds.
+- `step` speed did not change: fastest of 15 runs 3.45 ms before, 3.43 after.
 - `slug-arcade` 0.12.1 still pins `slug-core` 0.12.0. `slug deps tree` says so
   and uses the project's 0.13.0; we saw no trouble from it.
-- The disk filled up part way through, from outside the project; nothing was
-  lost.
