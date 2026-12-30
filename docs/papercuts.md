@@ -190,3 +190,27 @@ Would help:
 - `step` speed did not change: fastest of 15 runs 3.45 ms before, 3.43 after.
 - `slug-arcade` 0.12.1 still pins `slug-core` 0.12.0. `slug deps tree` says so
   and uses the project's 0.13.0; we saw no trouble from it.
+
+## 2026-12-29: the 0.13.0 profiler
+
+Run on `bench/step.slug`, `bench/soak.slug` and `bench/draw.slug` (windowed),
+with the machine heavily loaded, so shares are more use than times.
+
+Worked well:
+- The native tier line (share of samples, hot functions compiled) answers
+  "is it compiled?" at once.
+- Own time names the function and the running line; closures carry the
+  enclosing name (`sim.step.<fn #106>`).
+- "Left interpreted" now lists a reason for each function.
+- `go tool pprof -top` reads the file and agrees with the summary.
+
+Would help:
+- A reason such as `instruction 937, CallSelected(SelectedCallId(2)), is not
+  compiled yet` names neither the call nor the source line.
+- Waiting for the next frame still counts as busy: `slug.arcade.frameRaw` is
+  19.9% of own time in the windowed run, and idle reads 0.000s.
+- "14688 left early" and "10965 calls to functions without native code" still
+  do not say whether to act.
+- `slug.std.map` shows as `[interpreted]` in own time (4.6% in the soak) with
+  no reason under "left interpreted".
+- Docs search finds the guide for "profiling" but not for "profiler".
