@@ -1,19 +1,19 @@
 name = "shardfield"
 version = "0.1.0"
-requires-slug = "0.13"
-
-[dependencies.slug-io-fs]
-url = "https://github.com/sluglang/slug-rs/releases/download/v0.11.2/slug-io-fs-0.11.2.clutch"
-sha256 = "e7643273f4e9793bb943f884d55fc1d6e505161f556981538b088e76454c4f83"
+requires-slug = "0.14"
 
 [dependencies.slug-core]
-url = "https://github.com/sluglang/slug-rs/releases/download/v0.13.0/slug-core-0.13.0.clutch"
-sha256 = "0b7ab8c9614cbf547e1829791a0b90b811b92c7b7530b81c7da751dae3d93684"
+url = "https://github.com/sluglang/slug-rs/releases/download/v0.14.0/slug-core-0.14.0.clutch"
+sha256 = "d87db9a47ce7c57ac073a546d2e553f261a4eb0eda5a0ff8431a937a675dcc2c"
 
-[dependencies.slug-arcade]
-url = "https://github.com/sluglang/slug-arcade/releases/download/v0.12.1/slug-arcade-0.12.1.clutch"
-sha256 = "d3b0b1ca5233a6312f11169f6b0f597f6a149b8f32512ee8ca9a927c663ce74e"
+[dependencies.slug-io-fs]
+url = "https://github.com/sluglang/slug-rs/releases/download/v0.14.0/slug-io-fs-0.14.0.clutch"
+sha256 = "25d51eba38c24f47c130aed817f52ddc8af9fcd56e0a4a23d1938f72e99da755"
 
 [dependencies.slug-os-process]
-url = "https://github.com/sluglang/slug-rs/releases/download/v0.13.0/slug-os-process-0.13.0.clutch"
-sha256 = "f207b2a47ab93da793ace7e1cfddfafed49515de3501d61383b4ec8d5fba870d"
+url = "https://github.com/sluglang/slug-rs/releases/download/v0.14.0/slug-os-process-0.14.0.clutch"
+sha256 = "b5faecd244012542ceb5a01fa89ce1e8a24f6a608b6f4e0a6cd75322674577fa"
+
+[dependencies.slug-arcade]
+url = "https://github.com/sluglang/slug-arcade/releases/download/v0.14.0/slug-arcade-0.14.0.clutch"
+sha256 = "4c969533df659248a964e3464ae780c1e9c3284e483beb621a3ca4ea3f9885ef"
