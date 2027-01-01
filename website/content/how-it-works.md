@@ -17,7 +17,7 @@ The game is one value. A function takes that value and the keys, and returns the
 
 The arcade library calls three functions of ours: `load` once, then `update` and `draw` as the game runs. Here is `update`:
 
-```slug
+```slug from=src/app.slug
 // src/app.slug
 val update = fn(app:App):App|nil {
     match flow.step(app.flow, input.keys()) {
@@ -70,7 +70,7 @@ The rules never call the arcade library. That is the line that matters: everythi
 
 `sim.State` is a record. The `{| ... |}` form is a closed one, which lists every field it has.
 
-```slug
+```slug from=src/sim.slug
 // src/sim.slug
 export type State = {|
     tick: num, rng: num, nextId: num, wave: num, crashes: num,
@@ -84,7 +84,7 @@ export type State = {|
 
 Even the random number generator is in there, as the number `rng`. `step` makes a generator from it, and stores where the generator got to:
 
-```slug
+```slug from=src/sim.slug
 // src/sim.slug
 val rng = random.generator(state.rng)
 // ...
@@ -113,7 +113,7 @@ So the same seed and the same keys always give the same game. Tests rely on that
 
 Each step, every shot looks for the first rock it touches:
 
-```slug
+```slug from=src/sim.slug
 // src/sim.slug
 val firstHit = fn(rocks:list<Rock>, shot:Shot, i:num):Rock|nil {
     if (i == len(rocks)) {
@@ -133,7 +133,7 @@ Slug has no `for` or `while`. Usually you use `map`, `filter` or `reduce`. `recu
 
 Then `strike` decides what becomes of the shot:
 
-```slug
+```slug from=src/sim.slug
 // src/sim.slug
 val struck = firstHit(hits.rocks, shot, 0)
 match struck {
@@ -156,7 +156,7 @@ match struck {
 
 The whole field is folded this way, one shot after another. `/>` passes the value on its left as the first argument of the call on its right:
 
-```slug
+```slug from=src/sim.slug
 // src/sim.slug
 val hits = shots /> reduce(start, fn(acc, shot) { strike(rng, acc, shot, stats.damage) })
 ```
@@ -165,7 +165,7 @@ val hits = shots /> reduce(start, fn(acc, shot) { strike(rng, acc, shot, stats.d
 
 `sim` plays no sound and draws no sparks. It records what happened, as a list of events in the state: a `"fire"`, a `"break"`, a `"crash"`. After the step, `effects` turns them into particles and `sound` into cues:
 
-```slug
+```slug from=src/sound.slug
 // src/sound.slug
 match event.kind {
     "fire" => {name: "fire", volume: 0.35, pitch: pitch}
@@ -182,7 +182,7 @@ A new noise or explosion needs no change to the rules.
 
 Small pictures are written as rows of letters, with a colour for each:
 
-```slug
+```slug from=src/art.slug
 // src/art.slug
 shot: arcade.picture(
     [
@@ -197,7 +197,7 @@ shot: arcade.picture(
 
 Rocks are computed pixel by pixel. Sounds are functions of time, sampled into bytes when the game loads:
 
-```slug
+```slug from=src/sound.slug
 // src/sound.slug
 {name: "fire", make: fn() { synth(0.11, fn(t, i) { square(slide(t, 950, 260, 0.11)) * 0.35 }) }},
 ```
@@ -208,7 +208,7 @@ That is a square wave sliding from 950 Hz down to 260 Hz in about a tenth of a s
 
 Because `step` only needs a state and an input, a test builds a small field, steps it and looks:
 
-```slug
+```slug from=tests/sim_test.slug
 // tests/sim_test.slug
 @test
 export val rotationTurnsBothWays = fn() {
@@ -236,14 +236,14 @@ The [papercut log](https://github.com/sluglang/shardfield/blob/master/docs/paper
 
 ## Try it
 
-You need [Slug](https://github.com/sluglang/slug-rs/releases) 0.13.0 or later.
+You need [Slug](https://github.com/sluglang/slug-rs/releases) 0.14.0 or later.
 
 ```sh
 git clone https://github.com/sluglang/shardfield
 cd shardfield
 slug deps fetch                  # the libraries
 slug .                           # play
-slug tests/all.slug              # test
+slug test              # test
 slug profile bench/step.slug     # where the time goes
 ```
 

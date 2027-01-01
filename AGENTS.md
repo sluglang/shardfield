@@ -13,7 +13,7 @@ failures before changing the environment.
 
 - Purpose and expected behavior: an original arcade game, and a test of the
   language. Read `BRIEF.md` before doing anything.
-- Supported Slug revision and runner path: release 0.13.0, `slug` on `PATH`
+- Supported Slug revision and runner path: release 0.14.0, `slug` on `PATH`
   (`~/bin/slug/bin/slug`).
 - Required clutches and platform dependencies: `slug-core`, `slug-arcade`,
   `slug-io-fs` (high scores), and for tests `slug-os-process`; see
@@ -35,7 +35,7 @@ failures before changing the environment.
   - `sound`: sounds made by code, and which of them a step calls for.
   - `app`: joins them to `arcade.run`; `main` picks the seed.
 - Run command: `slug .` (opens a window).
-- Test command: `slug tests/all.slug`, from the project root. Tests run
+- Test command: `slug test`, from the project root. Tests run
   headless, never in a window: `tests/run_test.slug` starts the whole game in a
   child process with the headless variables set (macOS and Linux only, as it
   reads `/dev/stdout`).
@@ -49,8 +49,8 @@ failures before changing the environment.
   or players would fetch it with the game); `.github/workflows/website.yml`
   has the command and publishes it. Its pictures come from `bench/shots.slug`
   with `--shardfield.scale=2`. `content/how-it-works.md` explains the code and
-  quotes it: `tests/page_test.slug` fails when a quoted block no longer matches
-  the file named on its first line. Change the page when the modules change.
+  quotes it: `slug test` fails when a block fenced `slug from=<file>` no
+  longer matches that file. Change the page when the modules change.
 - Required configuration and sample values: none. `--shardfield.wave=N` starts
   at a later wave, and `--shardfield.power=a,b` keeps power-ups on,
   `--shardfield.unlimited=true` never runs out of lives, `--shardfield.craft=NAME`

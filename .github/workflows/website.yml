@@ -36,10 +36,10 @@ jobs:
       - name: Install Slug
         run: |
           cd "$RUNNER_TEMP"
-          slug=slug-0.13.0-linux-x86_64
+          slug=slug-0.14.0-linux-x86_64
           curl --fail --location --retry 3 --remote-name \
-            "https://github.com/sluglang/slug-rs/releases/download/v0.13.0/$slug.tar.gz"
-          echo "5971dbf78911db678b753a9325ca1056c7a8b54cce7c539b9d2919f291a01e33  $slug.tar.gz" |
+            "https://github.com/sluglang/slug-rs/releases/download/v0.14.0/$slug.tar.gz"
+          echo "50dc1cecf7c3e7e030e13a2c2f1427c7758f4281a084dfc69c7c74b44d063c5d  $slug.tar.gz" |
             sha256sum --check --strict
           tar -xzf "$slug.tar.gz"
           echo "SLUG_HOME=$RUNNER_TEMP/$slug" >> "$GITHUB_ENV"

@@ -70,7 +70,7 @@ measure it. For scale, 3000 rotating sprites a frame cost about 4 ms.
   compare positions and angles with a small tolerance, not exactly.
   `arcade.drawn()` lists what a frame drew. `slug.arcade`'s documentation in
   `.slug/docs/` describes headless input and captures.
-- `slug tests/all.slug` runs everything and returns a failing status on failure.
+- `slug test` runs everything and returns a failing status on failure.
 
 ## Milestones
 

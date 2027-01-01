@@ -4,7 +4,7 @@ An original arcade game written in Slug. See the
 [website](https://sluglang.github.io/shardfield/) for pictures, or
 [BRIEF.md](BRIEF.md) for what it set out to be.
 
-With Slug 0.13.0 or later, play the newest release:
+With Slug 0.14.0 or later, play the newest release:
 
 ```sh
 slug run https://github.com/sluglang/shardfield/releases/latest/download/shardfield.clutch
@@ -44,5 +44,5 @@ any of these are not scored in the table.
 
 ```sh
 slug .                  # play
-slug tests/all.slug     # test
+slug test     # test
 ```
